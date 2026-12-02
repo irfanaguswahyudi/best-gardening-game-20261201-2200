@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Embun Pagi — Four-Season Market Garden</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #e7f1db;
+      --muted: #a9bd9b;
+      --deep: #0d201a;
+      --panel: rgba(19, 46, 34, 0.96);
+      --panel-2: rgba(27, 62, 43, 0.96);
+      --line: #456c4d;
+      --accent: #d9bc62;
+      --accent-2: #90c978;
+      --danger: #e58b6e;
+      --shadow: rgba(0, 0, 0, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-width: 1280px;
+      height: 100%;
+      min-height: 720px;
+      margin: 0;
+      overflow: hidden;
+      background: #091610;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+    }
+
+    button,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid #52785a;
+      border-radius: 6px;
+      padding: 5px 7px;
+      color: var(--ink);
+      background: #244b35;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    button:hover,
+    button:focus-visible {
+      border-color: var(--accent);
+      background: #326445;
+      outline: none;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    select {
+      width: 100%;
+      border: 1px solid #52785a;
+      border-radius: 5px;
+      padding: 5px 6px;
+      color: var(--ink);
+      background: #153622;
+    }
+
+    #app {
+      width: 1280px;
+      height: 720px;
+    }
+
+    #stage {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      border: 1px solid #31543b;
+      border-radius: 12px;
+      background: #142e20;
+      box-shadow: 0 18px 60px var(--shadow);
+    }
+
+    #game {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 1280px;
+      height: 720px;
+      background: #294f35;
+      image-rendering: auto;
+    }
+
+    .panel {
+      position: absolute;
+      z-index: 4;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px;
+      background: var(--panel);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+      pointer-events: auto;
+    }
+
+    .panel h2,
+    .panel h3 {
+      margin: 0 0 6px;
+      color: #f0e2ac;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .panel h3 {
+      color: var(--accent-2);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .left-panel {
+      top: 12px;
+      left: 12px;
+      width: 238px;
+      height: 654px;
+    }
+
+    .right-panel {
+      top: 12px;
+      right: 12px;
+      width: 238px;
+      height: 654px;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      min-height: 22px;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    .hud-row strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .rule {
+      height: 1px;
+      margin: 8px 0;
+      background: rgba(137, 180, 122, 0.25);
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .toolbar button {
+      min-height: 30px;
+      overflow: hidden;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .toolbar button[data-tool="scarecrow"] {
+      grid-column: span 2;
+    }
+
+    .tool-key {
+      display: inline-block;
+      min-width: 15px;
+      margin-right: 3px;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .seed-grid,
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .seed-grid button,
+    .shop-grid button {
+      min-height: 28px;
+      padding: 4px;
+      overflow: hidden;
+      font-size: 11px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .seed-grid button.active,
+    .toolbar button.active {
+      border-color: var(--accent);
+      background: #6c6330;
+      color: #fff5c6;
+    }
+
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .calendar-cell {
+      min-height: 34px;
+      padding: 4px 2px;
+      border: 1px solid #3c6046;
+      border-radius: 5px;
+      color: var(--muted);
+      background: #173a29;
+      font-size: 10px;
+      text-align: center;
+    }
+
+    .calendar-cell strong {
+      display: block;
+      color: var(--ink);
+      font-size: 10px;
+    }
+
+    .calendar-cell.active,
+    .calendar-cell.current {
+      border-color: var(--accent);
+      background: #5b5631;
+      color: #fff5c6;
+    }
+
+    .small-note {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 7px;
+    }
+
+    .action-row button {
+      min-height: 29px;
+    }
+
+    #buySeed {
+      width: 100%;
+      margin-top: 5px;
+    }
+
+    #inventory {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 9px;
+      min-height: 30px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .inventory-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      padding-bottom: 2px;
+      border-bottom: 1px dotted rgba(169, 189, 155, 0.28);
+    }
+
+    .inventory-item strong {
+      color: var(--ink);
+    }
+
+    #orderList,
+    #objectives {
+      display: grid;
+      gap: 5px;
+      max-height: 174px;
+      overflow: hidden;
+    }
+
+    .order-card,
+    .objective-card {
+      position: relative;
+      min-height: 43px;
+      padding: 6px;
+      border: 1px solid #3e6649;
+      border-radius: 6px;
+      background: var(--panel-2);
+      line-height: 1.25;
+    }
+
+    .order-card.done,
+    .objective-card.done {
+      border-color: #7f9b54;
+      background: #2b5034;
+    }
+
+    .order-card strong,
+    .objective-card strong {
+      display: block;
+      padding-right: 4px;
+      color: var(--ink);
+      font-size: 11px;
+    }
+
+    .order-card small,
+    .objective-card small {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .order-card button {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      min-height: 21px;
+      padding: 2px 5px;
+      font-size: 10px;
+    }
+
+    #log {
+      height: 112px;
+      overflow: hidden;
+      padding: 6px;
+      border: 1px solid #3e6649;
+      border-radius: 6px;
+      background: #102a1e;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.42;
+    }
+
+    #log div {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #tip {
+      min-height: 34px;
+      padding: 6px;
+      border-left: 3px solid var(--accent);
+      color: #e4d39b;
+      background: rgba(94, 82, 38, 0.23);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    #stage-title {
+      top: 196px;
+      left: 382px;
+      z-index: 8;
+      width: 516px;
+      min-height: 220px;
+      padding: 28px 34px;
+      border-color: #779861;
+      background: rgba(13, 35, 24, 0.97);
+      text-align: center;
+    }
+
+    #stage-title h1 {
+      margin: 0 0 7px;
+      color: #f0e2ac;
+      font-size: 30px;
+      letter-spacing: 0.03em;
+    }
+
+    #stage-title p {
+      margin: 0 auto 16px;
+      max-width: 390px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    #startButton {
+      min-width: 150px;
+      padding: 9px 15px;
+      border-color: var(--accent);
+      background: #5b5631;
+      color: #fff5c6;
+      font-weight: 700;
+    }
+
+    .modal {
+      position: absolute;
+      top: 180px;
+      left: 388px;
+      z-index: 9;
+      width: 504px;
+      min-height: 190px;
+      padding: 24px 30px;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      background: rgba(13, 35, 24, 0.98);
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      color: #f0e2ac;
+      font-size: 21px;
+    }
+
+    .modal p {
+      margin: 6px 0;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .modal .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 15px;
+    }
+
+    #helpPanel {
+      top: 88px;
+      left: 438px;
+      z-index: 10;
+      width: 404px;
+      min-height: 280px;
+    }
+
+    #helpPanel ul {
+      margin: 8px 0 12px;
+      padding-left: 20px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    #helpPanel li strong {
+      color: var(--ink);
+    }
+
+    .hidden,
+    [hidden] {
+      display: none !important;
+    }
+
+    #pauseBadge {
+      position: absolute;
+      top: 16px;
+      left: 572px;
+      z-index: 7;
+      padding: 5px 10px;
+      border: 1px solid var(--accent);
+      border-radius: 99px;
+      color: #fff5c6;
+      background: rgba(79, 73, 34, 0.94);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    #hintBar {
+      position: absolute;
+      right: 270px;
+      bottom: 10px;
+      left: 270px;
+      z-index: 5;
+      height: 30px;
+      padding: 7px 10px;
+      border: 1px solid rgba(95, 137, 92, 0.8);
+      border-radius: 7px;
+      color: #c4d6b5;
+      background: rgba(13, 36, 25, 0.9);
+      font-size: 10px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #statusLine {
+      min-height: 24px;
+      margin-bottom: 6px;
+      padding: 5px 6px;
+      border-radius: 5px;
+      color: #d9e6c8;
+      background: rgba(61, 105, 64, 0.3);
+      font-size: 11px;
+    }
+
+    #seasonLabel {
+      color: var(--accent);
+      font-weight: 800;
+      text-transform: capitalize;
+    }
+
+    #weatherLabel {
+      color: var(--muted);
+    }
+
+    #restart {
+      width: 100%;
+      margin-top: 7px;
+      color: #e7c0ad;
+      background: #4b302b;
+      border-color: #8b5d4c;
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+    /* ---- Embun Pagi HUD built by game/src/render.js ---- */
+    .hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; font-size: 11px; }
+    .hud button, .hud aside, .hud header, .hud footer { pointer-events: auto; }
+    .hud .topbar {
+      position: absolute; top: 0; left: 0; right: 0; height: 64px;
+      display: flex; align-items: center; gap: 10px; padding: 0 12px;
+      background: rgba(13, 32, 26, 0.97); border-bottom: 1px solid var(--line);
+    }
+    .hud .game-title { font-size: 15px; font-weight: 800; color: #f0e2ac; margin: 0; letter-spacing: 0.02em; white-space: nowrap; }
+    .hud .stat { color: var(--ink); font-weight: 700; white-space: nowrap; background: rgba(61,105,64,.35); border-radius: 6px; padding: 5px 8px; }
+    .hud .chip { color: #fff5c6; font-weight: 800; background: #5b5631; border-radius: 6px; padding: 5px 8px; white-space: nowrap; }
+    .hud .top-controls { margin-left: auto; display: flex; gap: 5px; }
+    .hud .top-controls .button { min-height: 30px; }
+    .hud .sidebar {
+      position: absolute; top: 64px; bottom: 40px; width: 250px; overflow: hidden;
+      padding: 6px 8px; background: rgba(19, 46, 34, 0.97); border: 1px solid var(--line);
+    }
+    .hud .left-panel { left: 0; border-left: none; border-top: none; border-bottom: none; }
+    .hud .right-panel { right: 0; border-right: none; border-top: none; border-bottom: none; }
+    .hud .section-title { margin: 0 0 4px; color: var(--accent-2); font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .hud .hud-section { margin-bottom: 5px; }
+    .hud .toolbar { display: block; }
+    .hud .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .hud .tool-button { display: flex; align-items: center; gap: 3px; min-height: 24px; padding: 1px 4px; font-size: 10px; text-align: left; }
+    .hud .tool-button:last-child { grid-column: span 2; }
+    .hud .tool-button.selected, .hud .seed-row.selected { border-color: var(--accent); background: #6c6330; color: #fff5c6; }
+    .hud .tool-icon { width: 20px; height: 20px; flex: none; }
+    .hud .tool-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hud .seed-group { margin-bottom: 3px; }
+    .hud .seed-group-title { margin: 0 0 1px; color: var(--muted); font-size: 10px; font-weight: 700; }
+    .hud .seed-row { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 18px; padding: 0 5px; font-size: 11px; text-align: left; }
+    .hud .seed-row .seed-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hud .seed-row canvas { width: 16px; height: 16px; flex: none; }
+    .hud .seed-row .seed-count { color: var(--accent); font-weight: 700; }
+    .hud .seed-row .seed-select, .hud .seed-row .buy-seed { padding: 1px 4px; min-height: 18px; }
+    .hud .seed-row .buy-seed { padding: 1px 5px; min-height: 18px; font-size: 10px; }
+    .hud .seed-row.out-of-season { opacity: 0.85; }
+    .hud .basket-items { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; }
+    .hud .basket-item { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--ink); }
+    .hud .basket-value { display: block; margin-top: 4px; color: var(--accent); font-weight: 700; font-size: 11px; }
+    .hud .sell-all { width: 100%; margin-top: 5px; }
+    .hud .calendar-season { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
+    .hud .calendar-label { width: 74px; flex: none; }
+    .hud .calendar-name { display: block; font-size: 10px; font-weight: 700; color: var(--ink); }
+    .hud .calendar-crops { display: flex; gap: 1px; }
+    .hud .calendar-crops canvas { width: 14px; height: 14px; }
+    .hud .calendar-days { display: flex; gap: 2px; }
+    .hud .calendar-day { display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: 9px; border-radius: 3px; background: #173a29; color: var(--muted); }
+    .hud .calendar-day.past { opacity: 0.5; }
+    .hud .calendar-day.current { background: #5b5631; color: #fff5c6; font-weight: 800; outline: 1px solid var(--accent); }
+    .hud .calendar-day.deadline { outline: 1px solid #e58b6e; color: #f0b09a; }
+    .hud .calendar-day.harvest-day { background: #2b5034; color: #bfe3a8; outline: 1px dashed #90c978; }
+    .hud .seed-group.other-season { opacity: .85; }
+    .hud .order-row.actionable { outline: 2px solid #e8c85a; background: #2c3a1e; }
+    .hud .festival-rating-label { text-align: center; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 2px 0 0; }
+    .hud .order-row { display: flex; align-items: center; gap: 6px; padding: 5px; margin-bottom: 4px; border: 1px solid #3e6649; border-radius: 6px; background: var(--panel-2); }
+    .hud .order-row.done { border-color: #7f9b54; background: #2b5034; }
+    .hud .order-row canvas { width: 24px; height: 24px; flex: none; }
+    .hud .order-info { flex: 1; min-width: 0; }
+    .hud .order-name { display: block; font-size: 11px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud .order-detail { display: block; font-size: 10px; color: var(--muted); }
+    .hud .fulfil-button { padding: 2px 6px; min-height: 22px; font-size: 10px; flex: none; }
+    .hud .objective-row { font-size: 11px; color: var(--ink); padding: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud .objective-row.done { color: var(--accent-2); }
+    .hud .log-line { font-size: 10px; color: var(--muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud .why-fix-tip { margin: 6px 0 0; padding: 6px; border-left: 3px solid var(--accent); color: #e4d39b; background: rgba(94,82,38,.23); font-size: 10px; line-height: 1.35; }
+    .hud .bottom-bar {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 40px;
+      display: flex; align-items: center; gap: 14px; padding: 0 12px;
+      background: rgba(13, 32, 26, 0.97); border-top: 1px solid var(--line);
+      color: var(--muted); font-size: 11px;
+    }
+    .hud .year-goal { margin-left: auto; color: var(--accent); font-weight: 800; white-space: nowrap; }
+    .hud .bottom-tip { color: #e4d39b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud .bed-tooltip {
+      position: absolute; z-index: 9; pointer-events: none; padding: 5px 8px;
+      border: 1px solid var(--accent); border-radius: 6px; background: rgba(13,35,24,.96);
+      color: var(--ink); font-size: 11px; white-space: nowrap;
+    }
+    .hud .screen-overlay {
+      position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+      background: rgba(6, 16, 11, 0.62);
+    }
+    .hud .overlay-card {
+      width: 460px; max-width: 90%; padding: 20px 26px; text-align: center;
+      border: 1px solid var(--accent); border-radius: 12px; background: rgba(13, 35, 24, 0.98);
+      box-shadow: 0 12px 42px rgba(0,0,0,.45);
+    }
+    .hud .year-end-overlay { background: rgba(6, 16, 11, 0.45); }
+    .hud .overlay-title { margin: 0 0 8px; color: #f0e2ac; font-size: 26px; }
+    .hud .overlay-description { color: var(--muted); line-height: 1.5; margin: 0 0 14px; }
+    .hud .overlay-detail { color: var(--accent); font-weight: 700; margin: 0 0 14px; }
+    .hud .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 16px; text-align: left; }
+    .hud .summary-item { margin: 0; padding: 7px 9px; border: 1px solid #3e6649; border-radius: 6px; background: var(--panel-2); font-size: 12px; }
+    .hud .festival-rating { font-size: 26px; letter-spacing: 4px; margin: 6px 0; }
+    .hud .report-requirements { color: var(--accent); font-weight: 700; font-size: 12px; margin: 0 0 10px; }
+    .hud .help-list { text-align: left; color: var(--muted); line-height: 1.6; margin: 8px 0 16px; padding-left: 20px; }
+    .hud .help-list strong { color: var(--ink); }
+    .hud .almanac-heading { text-align: left; color: var(--accent-2); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px; }
+    .hud .almanac { width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; margin: 0 0 14px; }
+    .hud .almanac th { color: var(--accent-2); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid #3e6649; padding: 2px 6px 2px 0; }
+    .hud .almanac td { color: var(--ink); border-bottom: 1px solid #2b5034; padding: 2px 6px 2px 0; white-space: nowrap; }
+    .hud .almanac td.almanac-crop { font-weight: 700; }
+    .hud .almanac td.almanac-role { color: var(--accent); }
+    .hud .muted { color: var(--muted); font-size: 11px; }
+    .hud .screen-overlays { position: absolute; inset: 0; pointer-events: none; }
+    .hud .screen-overlays .screen-overlay { pointer-events: auto; }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <section id="stage" aria-label="Embun Pagi market garden">
+      <canvas id="game" width="1280" height="720" aria-label="Garden game canvas"></canvas>
+
+
+    </section>
+  </main>
+
+  <noscript>Embun Pagi needs JavaScript enabled to grow the garden.</noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
