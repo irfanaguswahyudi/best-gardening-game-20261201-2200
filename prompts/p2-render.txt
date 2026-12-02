@@ -1,0 +1,26 @@
+# PROMPT CALL 2 — Embun Pagi: render.js (canvas garden + DOM HUD, DENSE) + effects.js
+
+You are writing original JavaScript for a make.fun gardening game bounty. Original art/names, never copy a commercial game. Output ONLY complete file contents, one file per fenced block, no "...", no placeholders. Each block starts with `=== FILE: game/src/<name> ===` then a ```js fence with the FULL file.
+
+Context: game modules exist: config.js (SEASONS, CROPS, TOOLS, cropById, seasonForDay), random.js (mulberry32), world.js (createWorld, advanceDay, plantSeed, waterBed, hoeBed, harvestBed, buySeed, sellAllHarvest, computeObjectives), orders.js (generateDailyOrders, fulfilOrder, marketPrice), effects.js (this call), audio.js (playSfx(name), setMuted), input.js (bindInput(state, canvas, callbacks)). State shape from world.js: {day 0..27, coins, stars, beds:[16 {cropId, stage 0..5, growth, water 0..100, soil 0..100, tilled, pest, beeBonus}], inventory:{seeds:{}, harvest:{}}, weather:{type,label}, log:[], orders:[{id,cropId,qty,reward,done}], objectives:[{label,done,progress}], stats, bees, scarecrows, paused, muted, selectedTool, selectedSeed}.
+
+Canvas 1280x720 fixed internal resolution, scaled by CSS. Layout (ALL visible at once — density wins):
+- Top bar (y 0..64): title "EMBUN PAGI ☀ Four-Season Market Garden", coins "🪙 128", stars "★ 12", Day "DAY 9 / 28", season chip "SUMMER ☀", weather "☀ Sunny 26°", buttons Pause / Mute / Help / End Day (Space).
+- Left column (x 0..250, y 64..720): TOOLBAR (7 tools with key 1-7, icon drawn, name, selected highlighted), SEED SHOP (12 crops grouped by season, seed count owned + price, click to select seed), HARVEST BASKET (harvest inventory counts + SELL ALL button + coins value).
+- Center (x 250..1030): garden canvas area: sky gradient by season/weather, sun/clouds/rain drawn, 4x4 beds grid (each bed ~150x110 px with soil, moisture tint, crop drawn at 5 growth stages, water droplet icon if thirsty, pest bug icon, bee icon, progress ring), watering can drawn IN HAND at bottom-center of garden following mouse (drawn on canvas at last mouse pos, tilted can + droplets when watering), scarecrows drawn, bees flying (animated positions from effects), butterflies.
+- Right column (x 1030..1280): SEASON CALENDAR (4 seasons x 7 days grid, current day highlighted, season crop icons), MARKET ORDERS (3 daily orders: crop icon, qty, reward, FULFIL button / DONE ✓), OBJECTIVES checklist (6 items with ✓/○), EVENT LOG (last 6 lines), WHY/FIX tip line at bottom ("💡 WHY: Tomatoes thirsty — water before noon for +25% growth" — computed from state: thirstiest crop, pest warning, order deadline).
+- Bottom strip (y 680..720): keyboard hints "1-7 tools · Click bed to act · Space end day · H help" + year goal "ORDERS 9/28 ★★★" + tip line.
+
+## File 1: game/src/render.js
+Exports: createRenderer(canvas, state, callbacks) -> {render(state), drawCrop(ctx,x,y,size,crop,stage), setMouse(x,y), flashBed(i), resize?}. Implement:
+- drawCrop: recognisable per crop per stage (stage 0: tilled soil + seed dots; 1: 2 small leaves; 2: sprout with stem; 3: bushy plant; 4: buds/flowers; 5: ripe with fruit in fruitColor, distinct shapes: tomato red round, corn tall yellow, pumpkin orange big, carrot orange top, mushroom cap, kale curly green, garlic white bulb, turnip purple-white, pea vine, lettuce round green, strawberry red heart, chilli red pointed). Use only canvas paths/arcs, no images.
+- render(state): draws everything above EVERY frame via requestAnimationFrame loop in main.js; HUD is DOM (created once in createRenderer: buildHud() creates divs with ids) updated per frame (textContent only when changed). DOM HUD panels styled via inline <style> injected once (no external CSS file; keep all CSS in index.html <style> — so render.js only creates DOM nodes with class names defined in index.html).
+- Hover bed highlight + tooltip text (crop name, stage, water/soil %, days left).
+- Day-end summary overlay + year-end festival report overlay + title screen overlay + help overlay: render as DOM divs toggled by state.screen ('title'|'play'|'dayEnd'|'yearEnd'|'help'), with buttons (Start, Next Day, Play Again). drawGarden must still render behind overlays.
+- Watering can in hand: always drawn on canvas near mouse; when selectedTool==='can' draw droplets falling (via effects.spawnDroplets).
+- No network, no Math.random in logic (visual jitter via seeded rng stored in renderer, fine).
+
+## File 2: game/src/effects.js
+Exports: createEffects() -> {spawnDroplets(x,y,n), spawnSparkle(x,y,color), spawnBeeTrail, update(dt), draw(ctx), burst(x,y,color,n), floatingTexts:[], addFloatText(x,y,text,color)}; particle system: droplets (blue, gravity), sparkles (gold), leaves, hearts for bees; floating "+12 🪙" texts rising/fading. Pure canvas, deterministic-ish (use Math.random only for visuals — allowed here, visuals only).
+
+Write full code, careful syntax, ES modules. render.js ~700 lines, effects.js ~150 lines. Make sure every DOM id referenced exists (create them in JS). Keep text short so nothing clips at 1280x720: left col 250px, right col 250px, font sizes 11-14px.

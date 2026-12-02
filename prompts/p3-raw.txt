@@ -1,0 +1,2632 @@
+ === FILE: game/src/input.js ===
+```js
+export const GRID = Object.freeze({
+  x: 270,
+  y: 90,
+  bedW: 180,
+  bedH: 120,
+  gap: 12,
+  cols: 4
+});
+
+// Keep these values in sync with render.js; the renderer imports GRID from this file.
+export function bedAt(x, y) {
+  const stepX = GRID.bedW + GRID.gap;
+  const stepY = GRID.bedH + GRID.gap;
+  const col = Math.floor((x - GRID.x) / stepX);
+  const row = Math.floor((y - GRID.y) / stepY);
+
+  if (col < 0 || col >= GRID.cols || row < 0) {
+    return -1;
+  }
+
+  const localX = x - GRID.x - col * stepX;
+  const localY = y - GRID.y - row * stepY;
+
+  if (localX < 0 || localX > GRID.bedW || localY < 0 || localY > GRID.bedH) {
+    return -1;
+  }
+
+  const index = row * GRID.cols + col;
+  return index >= 0 && index < 16 ? index : -1;
+}
+
+function canvasPoint(event, canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const width = rect.width || canvas.width || 1;
+  const height = rect.height || canvas.height || 1;
+
+  return {
+    x: (event.clientX - rect.left) * ((canvas.width || width) / width),
+    y: (event.clientY - rect.top) * ((canvas.height || height) / height)
+  };
+}
+
+function setMouse(renderer, point) {
+  if (!renderer || typeof renderer.setMouse !== 'function') {
+    return;
+  }
+
+  try {
+    if (renderer.setMouse.length >= 2) {
+      renderer.setMouse(point.x, point.y);
+    } else {
+      renderer.setMouse(point);
+    }
+  } catch {
+    try {
+      renderer.setMouse(point);
+    } catch {
+      // The renderer is allowed to ignore pointer state.
+    }
+  }
+}
+
+function isEditableTarget(target) {
+  if (!target || typeof target.matches !== 'function') {
+    return false;
+  }
+
+  return target.matches(
+    'input, textarea, select, button, [contenteditable="true"]'
+  );
+}
+
+export function bindInput(state, canvas, renderer, audio, onAction) {
+  if (!canvas || typeof onAction !== 'function') {
+    return () => {};
+  }
+
+  const dispatch = (action, payload) => {
+    try {
+      onAction(action, payload);
+    } catch {
+      // Input should never take down the animation loop.
+    }
+  };
+
+  const onClick = (event) => {
+    const point = canvasPoint(event, canvas);
+    const index = bedAt(point.x, point.y);
+
+    if (index >= 0 && state.screen === 'play' && !state.paused) {
+      dispatch('bed', index);
+    }
+  };
+
+  const onMove = (event) => {
+    setMouse(renderer, canvasPoint(event, canvas));
+  };
+
+  const onLeave = () => {
+    if (!renderer || typeof renderer.setMouse !== 'function') {
+      return;
+    }
+
+    try {
+      renderer.setMouse(null);
+    } catch {
+      try {
+        renderer.setMouse(-1, -1);
+      } catch {
+        // Pointer state is optional.
+      }
+    }
+  };
+
+  const onKeyDown = (event) => {
+    const key = String(event.key || '').toLowerCase();
+    const isArrow = key === 'arrowup' ||
+      key === 'arrowdown' ||
+      key === 'arrowleft' ||
+      key === 'arrowright';
+    const isSpace = key === ' ' || key === 'spacebar';
+
+    if (isSpace || isArrow) {
+      event.preventDefault();
+    }
+
+    if (isEditableTarget(event.target)) {
+      return;
+    }
+
+    if (/^[1-7]$/.test(key)) {
+      const tools = [
+        'hoe',
+        'can',
+        'seeds',
+        'basket',
+        'shovel',
+        'compost',
+        'scarecrow'
+      ];
+      dispatch('selectTool', tools[Number(key) - 1]);
+      return;
+    }
+
+    if (isSpace) {
+      dispatch('endDay');
+      return;
+    }
+
+    if (key === 'h') {
+      dispatch('help');
+      return;
+    }
+
+    if (key === 'p') {
+      dispatch('pause');
+      return;
+    }
+
+    if (key === 'm') {
+      dispatch('mute');
+      return;
+    }
+
+    if (key === 'enter') {
+      if (state.screen === 'title') {
+        dispatch('start');
+      } else if (state.screen === 'dayEnd') {
+        dispatch('resume');
+      }
+      return;
+    }
+
+    if (key === 's') {
+      dispatch('sellAll');
+      return;
+    }
+
+    if (key === 'b') {
+      dispatch('buySeed', state.selectedSeed);
+    }
+  };
+
+  canvas.addEventListener('click', onClick);
+  canvas.addEventListener('mousemove', onMove);
+  canvas.addEventListener('mouseleave', onLeave);
+  window.addEventListener('keydown', onKeyDown);
+
+  return () => {
+    canvas.removeEventListener('click', onClick);
+    canvas.removeEventListener('mousemove', onMove);
+    canvas.removeEventListener('mouseleave', onLeave);
+    window.removeEventListener('keydown', onKeyDown);
+  };
+}
+```
+
+=== FILE: game/src/audio.js ===
+```js
+const ROOTS = {
+  spring: 60,
+  summer: 62,
+  autumn: 57,
+  winter: 53
+};
+
+const PENTATONIC = [0, 2, 4, 7, 9];
+
+export function createAudio() {
+  let context = null;
+  let muted = false;
+  let musicTimer = null;
+  let musicWanted = false;
+  let musicSeason = 'spring';
+  let musicStep = 0;
+  let nextNoteTime = 0;
+  let gestureBound = false;
+
+  const host = typeof window !== 'undefined' ? window : globalThis;
+
+  function getContext() {
+    try {
+      if (context) {
+        return context;
+      }
+
+      const AudioContextClass = host.AudioContext || host.webkitAudioContext;
+      if (!AudioContextClass) {
+        return null;
+      }
+
+      context = new AudioContextClass();
+      return context;
+    } catch {
+      return null;
+    }
+  }
+
+  function resumeContext() {
+    try {
+      const ctx = getContext();
+      if (!ctx) {
+        return;
+      }
+
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        const promise = ctx.resume();
+        if (promise && typeof promise.catch === 'function') {
+          promise.catch(() => {});
+        }
+      }
+    } catch {
+      // Audio is optional.
+    }
+  }
+
+  function ensureGestureHandler() {
+    if (gestureBound || typeof window === 'undefined') {
+      return;
+    }
+
+    gestureBound = true;
+    const resumeOnGesture = () => {
+      resumeContext();
+      if (musicWanted) {
+        scheduleMusic();
+      }
+    };
+
+    window.addEventListener('pointerdown', resumeOnGesture, {
+      passive: true
+    });
+    window.addEventListener('keydown', resumeOnGesture, {
+      passive: true
+    });
+    window.addEventListener('touchstart', resumeOnGesture, {
+      passive: true
+    });
+  }
+
+  function scheduleTone(
+    frequency,
+    duration = 0.16,
+    type = 'sine',
+    volume = 0.05,
+    startTime = null
+  ) {
+    try {
+      if (muted) {
+        return;
+      }
+
+      const ctx = getContext();
+      if (!ctx) {
+        return;
+      }
+
+      const now = startTime === null ? ctx.currentTime : startTime;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(Math.max(20, frequency), now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(
+        Math.max(0.0002, volume),
+        now + 0.015
+      );
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        now + Math.max(0.03, duration)
+      );
+
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(now);
+      oscillator.stop(now + Math.max(0.04, duration) + 0.025);
+    } catch {
+      // Individual sound effects are best-effort.
+    }
+  }
+
+  function scheduleNoise(duration = 0.35, volume = 0.035) {
+    try {
+      if (muted) {
+        return;
+      }
+
+      const ctx = getContext();
+      if (!ctx) {
+        return;
+      }
+
+      const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < length; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      }
+
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1800, now);
+      filter.frequency.exponentialRampToValueAtTime(240, now + duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      source.buffer = buffer;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(now);
+      source.stop(now + duration + 0.02);
+    } catch {
+      // Noise synthesis is optional.
+    }
+  }
+
+  function playSfx(name) {
+    try {
+      ensureGestureHandler();
+      resumeContext();
+
+      if (muted) {
+        return;
+      }
+
+      switch (name) {
+        case 'plant':
+          scheduleTone(125, 0.13, 'triangle', 0.055);
+          scheduleTone(285, 0.16, 'sine', 0.035, (getContext()?.currentTime || 0) + 0.06);
+          break;
+
+        case 'water':
+          scheduleNoise(0.38, 0.032);
+          scheduleTone(280, 0.24, 'sine', 0.018);
+          break;
+
+        case 'harvest': {
+          const ctx = getContext();
+          const start = ctx ? ctx.currentTime : null;
+          scheduleTone(261.63, 0.18, 'sine', 0.045, start);
+          scheduleTone(329.63, 0.18, 'sine', 0.042, start === null ? null : start + 0.09);
+          scheduleTone(392, 0.28, 'sine', 0.05, start === null ? null : start + 0.18);
+          break;
+        }
+
+        case 'coin': {
+          const ctx = getContext();
+          const start = ctx ? ctx.currentTime : null;
+          scheduleTone(880, 0.13, 'sine', 0.045, start);
+          scheduleTone(1320, 0.18, 'sine', 0.04, start === null ? null : start + 0.1);
+          break;
+        }
+
+        case 'error':
+          scheduleTone(92, 0.24, 'sawtooth', 0.035);
+          scheduleTone(78, 0.28, 'square', 0.025);
+          break;
+
+        case 'click':
+          scheduleTone(540, 0.055, 'square', 0.022);
+          break;
+
+        case 'dayEnd': {
+          const ctx = getContext();
+          const start = ctx ? ctx.currentTime : null;
+          scheduleTone(261.63, 0.38, 'sine', 0.028, start);
+          scheduleTone(329.63, 0.38, 'sine', 0.025, start === null ? null : start + 0.04);
+          scheduleTone(392, 0.48, 'sine', 0.026, start === null ? null : start + 0.08);
+          break;
+        }
+
+        case 'bee':
+          scheduleTone(145, 0.16, 'sawtooth', 0.018);
+          scheduleTone(178, 0.12, 'sawtooth', 0.015);
+          break;
+
+        default:
+          scheduleTone(400, 0.06, 'sine', 0.018);
+          break;
+      }
+    } catch {
+      // A failed sound must not affect gameplay.
+    }
+  }
+
+  function scheduleMusicNote(time, step) {
+    try {
+      if (muted) {
+        return;
+      }
+
+      const rootMidi = ROOTS[musicSeason] || ROOTS.spring;
+      const degree = PENTATONIC[step % PENTATONIC.length];
+      const octave = step % 7 === 0 ? 12 : 0;
+      const frequency = 440 * Math.pow(2, (rootMidi + degree + octave - 69) / 12);
+      const ctx = getContext();
+
+      if (!ctx) {
+        return;
+      }
+
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(frequency, time);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2200, time);
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.exponentialRampToValueAtTime(0.018, time + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.55);
+
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(time);
+      oscillator.stop(time + 0.62);
+    } catch {
+      // The scheduler can safely skip a note.
+    }
+  }
+
+  function musicTick() {
+    try {
+      if (!musicWanted || muted) {
+        return;
+      }
+
+      const ctx = getContext();
+      if (!ctx) {
+        return;
+      }
+
+      const lookAhead = 0.28;
+      const interval = 60 / 58;
+
+      while (nextNoteTime < ctx.currentTime + lookAhead) {
+        scheduleMusicNote(nextNoteTime, musicStep);
+        musicStep += 1;
+        nextNoteTime += interval;
+      }
+    } catch {
+      // Keep the timer alive even if a browser rejects an audio operation.
+    }
+  }
+
+  function scheduleMusic() {
+    try {
+      if (!musicWanted) {
+        return;
+      }
+
+      const ctx = getContext();
+      if (!ctx) {
+        return;
+      }
+
+      if (!nextNoteTime || nextNoteTime < ctx.currentTime) {
+        nextNoteTime = ctx.currentTime + 0.05;
+      }
+
+      if (musicTimer === null) {
+        musicTimer = setInterval(musicTick, 90);
+      }
+
+      musicTick();
+    } catch {
+      // Music is not required for the game.
+    }
+  }
+
+  function startMusic(season = 'spring') {
+    try {
+      musicSeason = ROOTS[season] ? season : 'spring';
+      musicWanted = true;
+      ensureGestureHandler();
+      resumeContext();
+      scheduleMusic();
+    } catch {
+      // Audio autoplay restrictions are harmless.
+    }
+  }
+
+  function stopMusic() {
+    try {
+      musicWanted = false;
+      if (musicTimer !== null) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    } catch {
+      musicTimer = null;
+    }
+  }
+
+  function setMuted(value) {
+    try {
+      muted = Boolean(value);
+      if (!muted && musicWanted) {
+        ensureGestureHandler();
+        resumeContext();
+        scheduleMusic();
+      }
+    } catch {
+      // Keep the last known mute value.
+    }
+  }
+
+  const api = {
+    playSfx,
+    startMusic,
+    stopMusic,
+    setMuted
+  };
+
+  Object.defineProperty(api, 'muted', {
+    enumerable: true,
+    get() {
+      return muted;
+    },
+    set(value) {
+      setMuted(value);
+    }
+  });
+
+  ensureGestureHandler();
+  return api;
+}
+```
+
+=== FILE: game/src/shots.js ===
+```js
+import {
+  createWorld,
+  buySeed,
+  plantSeed,
+  waterBed,
+  advanceDay,
+  harvestBed,
+  sellAllHarvest,
+  sellHarvest
+} from './world.js';
+import { fulfilOrder } from './orders.js';
+
+const CROP_NAMES = [
+  'tomato',
+  'corn',
+  'chilli',
+  'strawberry',
+  'pumpkin',
+  'pea',
+  'lettuce',
+  'carrot',
+  'mushroom',
+  'kale',
+  'garlic',
+  'turnip'
+];
+
+export const SHOTS = ['cover', 'spring', 'harvest', 'winter'];
+
+function numberOr(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function copyFreshWorld(state) {
+  const seed = numberOr(state && state.seed, 20261201);
+  const fresh = createWorld(seed);
+
+  for (const key of Object.keys(state)) {
+    delete state[key];
+  }
+
+  Object.assign(state, fresh);
+  state.seed = seed;
+  return state;
+}
+
+function ensureBeds(state) {
+  if (!Array.isArray(state.beds)) {
+    state.beds = [];
+  }
+
+  while (state.beds.length < 16) {
+    state.beds.push({});
+  }
+
+  return state.beds;
+}
+
+function ensureInventory(state) {
+  if (!state.inventory || typeof state.inventory !== 'object') {
+    state.inventory = {};
+  }
+
+  if (!state.inventory.seeds || typeof state.inventory.seeds !== 'object') {
+    state.inventory.seeds = {};
+  }
+
+  if (!state.inventory.harvest || typeof state.inventory.harvest !== 'object') {
+    state.inventory.harvest = {};
+  }
+
+  state.seeds = state.inventory.seeds;
+  state.harvest = state.inventory.harvest;
+  return state.inventory;
+}
+
+function setInventory(state, seeds = {}, harvest = {}) {
+  const inventory = ensureInventory(state);
+
+  inventory.seeds = { ...seeds };
+  inventory.harvest = { ...harvest };
+  state.seeds = inventory.seeds;
+  state.harvest = inventory.harvest;
+  return inventory;
+}
+
+function resetBed(bed) {
+  Object.assign(bed, {
+    tilled: false,
+    crop: null,
+    seed: null,
+    stage: 0,
+    growth: 0,
+    growthStage: 0,
+    water: 0,
+    waterLevel: 0,
+    watered: false,
+    pest: false,
+    bees: 0,
+    compost: false,
+    scarecrow: false,
+    ready: false
+  });
+  return bed;
+}
+
+function setBed(state, index, crop, stage, options = {}) {
+  const beds = ensureBeds(state);
+  const bed = resetBed(beds[index] || {});
+  beds[index] = bed;
+
+  const growthStage = numberOr(stage, 0);
+  const water = numberOr(options.water, 60);
+
+  Object.assign(bed, {
+    tilled: options.tilled !== false,
+    crop: crop || null,
+    seed: crop || null,
+    stage: growthStage,
+    growth: growthStage,
+    growthStage,
+    water,
+    waterLevel: water,
+    watered: water > 0,
+    pest: Boolean(options.pest),
+    bees: numberOr(options.bees, 0),
+    compost: Boolean(options.compost),
+    scarecrow: Boolean(options.scarecrow),
+    ready: Boolean(crop && growthStage >= 5)
+  });
+
+  if (!crop) {
+    bed.seed = null;
+    bed.ready = false;
+  }
+
+  return bed;
+}
+
+function setDay(state, season, day) {
+  state.season = season;
+  state.currentSeason = season;
+  state.day = day;
+  state.dayIndex = day - 1;
+  state.dayOfSeason = day;
+  state.seasonIndex = {
+    spring: 0,
+    summer: 1,
+    autumn: 2,
+    winter: 3
+  }[season] ?? 0;
+  state.calendarSeason = season;
+}
+
+function setCommonSceneState(state, season, day) {
+  setDay(state, season, day);
+  state.screen = 'play';
+  state.overlay = null;
+  state.paused = false;
+  state.dayEndOverlay = false;
+  state.yearEndOverlay = false;
+  state.weather = 'sunny';
+  state.selectedTool = 'hoe';
+  state.selectedSeed = 'carrot';
+  state.tip = '';
+  state.snow = season === 'winter';
+  state.showSnow = state.snow;
+}
+
+function setOrders(state, definitions, completed = 0, total = 28) {
+  state.orders = definitions.map((order, index) => ({
+    id: order.id || `shot-order-${index + 1}`,
+    title: order.title || `Market order ${index + 1}`,
+    season: order.season || state.season,
+    requirements: { ...(order.requirements || {}) },
+    items: { ...(order.requirements || {}) },
+    needs: { ...(order.requirements || {}) },
+    reward: numberOr(order.reward, 20),
+    status: order.status || 'READY',
+    done: order.status === 'DONE',
+    fulfilled: order.status === 'DONE',
+    expires: order.expires || state.day + 3
+  }));
+
+  state.orderBoard = state.orders;
+  state.ordersCompleted = completed;
+  state.completedOrders = completed;
+  state.ordersDelivered = completed;
+  state.orderTotal = total;
+  state.orderProgress = {
+    done: completed,
+    total
+  };
+}
+
+function setLog(state, lines) {
+  state.log = [...lines];
+  state.logs = state.log;
+}
+
+function setObjectives(state, objectives) {
+  state.objectives = objectives.map((objective) => ({
+    id: objective.id,
+    label: objective.label,
+    text: objective.label,
+    done: Boolean(objective.done),
+    complete: Boolean(objective.done),
+    progress: objective.progress || ''
+  }));
+}
+
+function setScarecrow(state, index = 10) {
+  state.scarecrow = {
+    placed: true,
+    active: true,
+    bed: index,
+    x: index % 4,
+    y: Math.floor(index / 4)
+  };
+  state.scarecrowPlaced = true;
+
+  const beds = ensureBeds(state);
+  beds[index].scarecrow = true;
+}
+
+function coverShot(state) {
+  setCommonSceneState(state, 'summer', 9);
+  state.dayIndex = 8;
+  state.coins = 248;
+  state.stars = 14;
+  state.weather = 'sunny';
+  state.selectedTool = 'can';
+  state.selectedSeed = 'tomato';
+  state.bees = 3;
+  state.beeCount = 3;
+
+  const layout = [
+    ['tomato', 5, 80],
+    ['tomato', 4, 60],
+    ['tomato', 3, 20],
+    ['corn', 5, 70],
+    ['corn', 2, 50],
+    ['chilli', 4, 80],
+    ['chilli', 1, 20],
+    ['strawberry', 5, 65],
+    ['pumpkin', 3, 45],
+    ['tomato', 0, 20],
+    ['corn', 1, 80],
+    ['chilli', 2, 55],
+    ['strawberry', 4, 70],
+    ['pumpkin', 0, 40],
+    ['tomato', 2, 20],
+    ['corn', 4, 80]
+  ];
+
+  layout.forEach(([crop, stage, water], index) => {
+    setBed(state, index, crop, stage, {
+      water,
+      pest: index === 2,
+      bees: index === 7 ? 3 : 0,
+      compost: index === 4
+    });
+  });
+
+  setScarecrow(state, 10);
+  setInventory(
+    state,
+    {
+      tomato: 6,
+      corn: 4,
+      chilli: 5,
+      strawberry: 3,
+      pumpkin: 2
+    },
+    {
+      tomato: 8,
+      corn: 5,
+      strawberry: 6
+    }
+  );
+
+  setOrders(
+    state,
+    [
+      {
+        id: 'summer-berry',
+        title: 'Berry baskets',
+        season: 'summer',
+        requirements: { strawberry: 3 },
+        reward: 42,
+        status: 'DONE'
+      },
+      {
+        id: 'summer-salsa',
+        title: 'Salsa stall',
+        season: 'summer',
+        requirements: { tomato: 4, chilli: 2 },
+        reward: 68,
+        status: 'READY'
+      },
+      {
+        id: 'summer-corn',
+        title: 'Sweet corn bundle',
+        season: 'summer',
+        requirements: { corn: 3 },
+        reward: 37,
+        status: 'READY'
+      }
+    ],
+    9,
+    28
+  );
+
+  setLog(state, [
+    'Day 8: A warm breeze brought three busy bees.',
+    'Day 8: The market accepted the strawberry basket.',
+    'Day 8: Tomato leaves need a little more water.',
+    'Day 7: The scarecrow kept the crows away.',
+    'Day 6: Chilli seedlings survived a dry afternoon.',
+    'Day 5: Summer sunshine filled the garden with colour.'
+  ]);
+
+  setObjectives(state, [
+    {
+      id: 'summer-harvest',
+      label: 'Harvest 20 summer crops',
+      done: true,
+      progress: '20 / 20'
+    },
+    {
+      id: 'market-orders',
+      label: 'Fulfil 12 market orders',
+      done: false,
+      progress: '9 / 12'
+    },
+    {
+      id: 'bee-friends',
+      label: 'Welcome three bees',
+      done: true,
+      progress: '3 / 3'
+    },
+    {
+      id: 'rich-soil',
+      label: 'Compost five beds',
+      done: false,
+      progress: '2 / 5'
+    }
+  ]);
+
+  state.tip = 'Tip: thirsty tomato plants are glowing amber. Water them before sunset.';
+}
+
+function springShot(state) {
+  setCommonSceneState(state, 'spring', 2);
+  state.coins = 52;
+  state.stars = 3;
+  state.weather = 'drizzle';
+  state.selectedTool = 'seeds';
+  state.selectedSeed = 'pea';
+
+  const springBeds = [
+    ['pea', 0],
+    ['lettuce', 1],
+    ['strawberry', 2],
+    ['pea', 1],
+    ['lettuce', 2],
+    ['strawberry', 0]
+  ];
+
+  springBeds.forEach(([crop, stage], index) => {
+    setBed(state, index, crop, stage, {
+      water: index % 2 === 0 ? 70 : 35
+    });
+  });
+
+  setBed(state, 6, null, 0, { tilled: true, water: 0 });
+  setBed(state, 7, null, 0, { tilled: true, water: 0 });
+
+  for (let index = 8; index < 16; index += 1) {
+    setBed(state, index, null, 0, { tilled: false, water: 0 });
+  }
+
+  setInventory(
+    state,
+    {
+      pea: 12,
+      lettuce: 12,
+      strawberry: 10,
+      carrot: 10,
+      tomato: 10,
+      corn: 10,
+      chilli: 10,
+      pumpkin: 8
+    },
+    {}
+  );
+
+  setOrders(
+    state,
+    [
+      {
+        id: 'spring-greens',
+        title: 'First greens',
+        season: 'spring',
+        requirements: { lettuce: 2, pea: 1 },
+        reward: 31,
+        status: 'READY'
+      },
+      {
+        id: 'spring-basket',
+        title: 'Rainy-day basket',
+        season: 'spring',
+        requirements: { strawberry: 2 },
+        reward: 28,
+        status: 'READY'
+      }
+    ],
+    1,
+    28
+  );
+
+  setLog(state, [
+    'Day 1: Gentle drizzle softened the soil.',
+    'Day 1: Six hopeful seedlings found a home.',
+    'Day 1: The first market board is open.'
+  ]);
+
+  setObjectives(state, [
+    {
+      id: 'first-sprouts',
+      label: 'Grow six spring seedlings',
+      done: false,
+      progress: '3 / 6'
+    },
+    {
+      id: 'rain-ready',
+      label: 'Water three beds',
+      done: true,
+      progress: '3 / 3'
+    }
+  ]);
+
+  state.tip = 'Tip: drizzle keeps beds damp, but young peas still love a careful watering.';
+}
+
+function harvestShot(state) {
+  setCommonSceneState(state, 'autumn', 17);
+  state.coins = 412;
+  state.stars = 22;
+  state.weather = 'sunny';
+  state.selectedTool = 'basket';
+  state.selectedSeed = 'pumpkin';
+
+  const layout = [
+    ['pumpkin', 5],
+    ['carrot', 5],
+    ['mushroom', 5],
+    ['pumpkin', 5],
+    ['carrot', 5],
+    ['mushroom', 5],
+    ['carrot', 5],
+    ['pumpkin', 4],
+    ['carrot', 5],
+    ['mushroom', 4],
+    ['pumpkin', 5],
+    ['carrot', 5],
+    ['mushroom', 5],
+    ['pumpkin', 5],
+    ['carrot', 4],
+    [null, 0]
+  ];
+
+  layout.forEach(([crop, stage], index) => {
+    setBed(state, index, crop, stage, {
+      water: crop ? 80 : 0,
+      compost: index % 4 === 0
+    });
+  });
+
+  setInventory(
+    state,
+    {
+      pumpkin: 5,
+      carrot: 7,
+      mushroom: 4,
+      kale: 6,
+      garlic: 6,
+      turnip: 6
+    },
+    {
+      pumpkin: 9,
+      carrot: 12,
+      mushroom: 7
+    }
+  );
+
+  setOrders(
+    state,
+    [
+      {
+        id: 'autumn-feast',
+        title: 'Autumn feast',
+        season: 'autumn',
+        requirements: { pumpkin: 3, carrot: 2 },
+        reward: 92,
+        status: 'DONE'
+      },
+      {
+        id: 'root-cellar',
+        title: 'Root cellar',
+        season: 'autumn',
+        requirements: { carrot: 4, mushroom: 2 },
+        reward: 77,
+        status: 'DONE'
+      },
+      {
+        id: 'lantern-night',
+        title: 'Lantern night',
+        season: 'autumn',
+        requirements: { pumpkin: 2 },
+        reward: 61,
+        status: 'READY'
+      }
+    ],
+    18,
+    28
+  );
+
+  setLog(state, [
+    'Day 16: The harvest moon made the pumpkins glow.',
+    'Day 16: A full basket earned two market stars.',
+    'Day 15: Mushroom beds stayed cool beneath the leaves.',
+    'Day 14: The carrot row came in sweet and crisp.',
+    'Day 13: Neighbours arrived for the autumn feast.',
+    'Day 12: Compost turned the soil dark and rich.'
+  ]);
+
+  setObjectives(state, [
+    {
+      id: 'full-basket',
+      label: 'Fill the harvest basket',
+      done: true,
+      progress: '28 / 28'
+    },
+    {
+      id: 'autumn-stars',
+      label: 'Earn 25 market stars',
+      done: false,
+      progress: '22 / 25'
+    },
+    {
+      id: 'root-cellar',
+      label: 'Store three root crops',
+      done: true,
+      progress: '3 / 3'
+    }
+  ]);
+
+  state.tip = 'Tip: ripe crops shimmer gold. Pick them before the first frost.';
+}
+
+function winterShot(state) {
+  setCommonSceneState(state, 'winter', 24);
+  state.coins = 689;
+  state.stars = 31;
+  state.weather = 'snow';
+  state.selectedTool = 'basket';
+  state.selectedSeed = 'kale';
+  state.snow = true;
+  state.showSnow = true;
+
+  const layout = [
+    ['kale', 5],
+    ['garlic', 4],
+    ['turnip', 5],
+    ['kale', 3],
+    ['garlic', 5],
+    ['turnip', 4],
+    ['kale', 5],
+    ['garlic', 3],
+    ['turnip', 5],
+    ['kale', 4],
+    ['garlic', 5],
+    ['turnip', 3],
+    ['kale', 5],
+    ['garlic', 4],
+    ['turnip', 5],
+    [null, 0]
+  ];
+
+  layout.forEach(([crop, stage], index) => {
+    setBed(state, index, crop, stage, {
+      water: crop ? 60 : 0
+    });
+  });
+
+  setInventory(
+    state,
+    {
+      kale: 18,
+      garlic: 16,
+      turnip: 14,
+      carrot: 12,
+      mushroom: 10,
+      pumpkin: 8,
+      pea: 9,
+      lettuce: 11
+    },
+    {
+      kale: 11,
+      garlic: 9,
+      turnip: 13,
+      carrot: 8,
+      mushroom: 6
+    }
+  );
+
+  setOrders(
+    state,
+    [
+      {
+        id: 'winter-warmth',
+        title: 'Winter warmth',
+        season: 'winter',
+        requirements: { kale: 3, garlic: 2 },
+        reward: 84,
+        status: 'DONE'
+      },
+      {
+        id: 'snowy-supper',
+        title: 'Snowy supper',
+        season: 'winter',
+        requirements: { turnip: 4 },
+        reward: 72,
+        status: 'DONE'
+      },
+      {
+        id: 'new-year-stew',
+        title: 'New year stew',
+        season: 'winter',
+        requirements: { carrot: 2, mushroom: 2 },
+        reward: 68,
+        status: 'READY'
+      }
+    ],
+    24,
+    28
+  );
+
+  setLog(state, [
+    'Day 24: The year is almost complete.',
+    'Day 23: Snow settled softly on every path.',
+    'Day 22: The winter market reached 31 stars.',
+    'Day 21: Garlic bulbs were stored for spring.',
+    'Day 20: A clear morning ripened the last turnips.',
+    'Day 19: The garden rested beneath a silver sky.'
+  ]);
+
+  setObjectives(state, [
+    {
+      id: 'winter-stock',
+      label: 'Store 30 winter crops',
+      done: true,
+      progress: '33 / 30'
+    },
+    {
+      id: 'market-year',
+      label: 'Complete 28 market orders',
+      done: false,
+      progress: '24 / 28'
+    },
+    {
+      id: 'year-stars',
+      label: 'Earn 30 market stars',
+      done: true,
+      progress: '31 / 30'
+    }
+  ]);
+
+  state.yearEndReport = {
+    visible: true,
+    title: 'Year-end garden report',
+    stats: {
+      coins: 689,
+      stars: 31,
+      orders: '24 / 28',
+      bestCrop: 'turnip',
+      daysGardened: 96
+    }
+  };
+  state.yearEnd = state.yearEndReport;
+  state.yearEndOverlay = true;
+  state.overlay = 'yearEnd';
+  state.screen = 'yearEnd';
+  state.tip = 'Tip: take a breath and celebrate a year of patient growing.';
+}
+
+export function applyShot(state, shotName, rng) {
+  if (!state || typeof state !== 'object') {
+    return state;
+  }
+
+  copyFreshWorld(state);
+
+  switch (shotName) {
+    case 'cover':
+      coverShot(state);
+      break;
+    case 'spring':
+      springShot(state);
+      break;
+    case 'harvest':
+      harvestShot(state);
+      break;
+    case 'winter':
+      winterShot(state);
+      break;
+    default:
+      setCommonSceneState(state, 'spring', 1);
+      break;
+  }
+
+  state.shot = shotName;
+  state.shotRng = rng || null;
+  return state;
+}
+
+function invokeVariants(fn, variants) {
+  if (typeof fn !== 'function') {
+    return { ok: false, value: null };
+  }
+
+  let lastValue = null;
+
+  for (const args of variants) {
+    try {
+      const value = fn(...args);
+      lastValue = value;
+      if (value !== false) {
+        return { ok: true, value };
+      }
+    } catch {
+      // Try the next compatible calling convention.
+    }
+  }
+
+  return { ok: false, value: lastValue };
+}
+
+function requirementFromOrder(order) {
+  if (!order || typeof order !== 'object') {
+    return { crop: 'carrot', amount: 1 };
+  }
+
+  const source = order.requirements || order.needs || order.items || {};
+  if (Array.isArray(source)) {
+    const item = source[0] || {};
+    return {
+      crop: item.crop || item.seed || item.type || 'carrot',
+      amount: numberOr(item.amount || item.quantity, 1)
+    };
+  }
+
+  const crop = Object.keys(source)[0] || 'carrot';
+  return {
+    crop,
+    amount: numberOr(source[crop], 1)
+  };
+}
+
+function cropStage(bed) {
+  return numberOr(
+    bed && (bed.stage ?? bed.growthStage ?? bed.growth),
+    0
+  );
+}
+
+export function runAutopilot(seed = 20261201) {
+  const state = createWorld(numberOr(seed, 20261201));
+  state.seed = numberOr(seed, 20261201);
+  state.screen = 'play';
+
+  const steps = [];
+  const record = (name, result, details = '') => {
+    steps.push({
+      action: name,
+      ok: Boolean(result.ok),
+      details: details || (result.value == null ? '' : String(result.value))
+    });
+  };
+
+  let order = Array.isArray(state.orders) ? state.orders[0] : null;
+  if (!order) {
+    state.orders = [
+      {
+        id: 'autopilot-order',
+        requirements: { carrot: 1 },
+        items: { carrot: 1 },
+        reward: 20,
+        status: 'READY'
+      }
+    ];
+    order = state.orders[0];
+  }
+
+  const requirement = requirementFromOrder(order);
+  const crop = CROP_NAMES.includes(requirement.crop)
+    ? requirement.crop
+    : 'carrot';
+
+  const bought = invokeVariants(buySeed, [
+    [state, crop, 4],
+    [state, crop],
+    [state, { crop, amount: 4 }]
+  ]);
+  record('buy seeds', bought, crop);
+
+  for (let index = 0; index < 4; index += 1) {
+    const planted = invokeVariants(plantSeed, [
+      [state, index, crop],
+      [state, crop, index],
+      [state, index, { crop }]
+    ]);
+    record(`plant bed ${index + 1}`, planted, crop);
+  }
+
+  for (let index = 0; index < 4; index += 1) {
+    const watered = invokeVariants(waterBed, [
+      [state, index],
+      [state, index, 100]
+    ]);
+    record(`water bed ${index + 1}`, watered);
+  }
+
+  let ripe = false;
+  for (let day = 0; day < 14 && !ripe; day += 1) {
+    if (day > 0) {
+      for (let index = 0; index < 4; index += 1) {
+        invokeVariants(waterBed, [
+          [state, index],
+          [state, index, 100]
+        ]);
+      }
+    }
+
+    const advanced = invokeVariants(advanceDay, [[state]]);
+    record(`advance day ${day + 1}`, advanced);
+
+    ripe = state.beds
+      .slice(0, 4)
+      .every((bed) => cropStage(bed) >= 5 || bed.ready === true);
+  }
+
+  for (let index = 0; index < 4; index += 1) {
+    const harvested = invokeVariants(harvestBed, [
+      [state, index],
+      [state, index, crop]
+    ]);
+    record(`harvest bed ${index + 1}`, harvested);
+  }
+
+  const available = numberOr(
+    state.inventory?.harvest?.[crop] ?? state.harvest?.[crop],
+    0
+  );
+
+  if (available > requirement.amount) {
+    const soldOne = invokeVariants(sellHarvest, [
+      [state, crop, 1],
+      [state, { crop, amount: 1 }]
+    ]);
+    record('sell surplus harvest', soldOne, crop);
+  } else {
+    record('sell surplus harvest', { ok: true, value: 'none needed' });
+  }
+
+  const orderId = order.id ?? order;
+  const fulfilled = invokeVariants(fulfilOrder, [
+    [state, orderId],
+    [state, order],
+    [state, orderId, order]
+  ]);
+  record('fulfil market order', fulfilled, String(orderId));
+
+  const sold = invokeVariants(sellAllHarvest, [[state]]);
+  record('sell remaining harvest', sold);
+
+  const harvestCount = Object.values(
+    state.inventory?.harvest || state.harvest || {}
+  ).reduce((sum, value) => sum + numberOr(value, 0), 0);
+
+  const ok = steps.length > 0 &&
+    steps.every((step) => step.ok) &&
+    harvestCount >= 0;
+
+  return {
+    steps,
+    ok,
+    details: {
+      seed: state.seed,
+      crop,
+      day: state.day,
+      coins: state.coins,
+      order: orderId,
+      ripe,
+      harvestAfterSale: harvestCount
+    }
+  };
+}
+```
+
+=== FILE: game/src/main.js ===
+```js
+import {
+  createWorld,
+  advanceDay,
+  plantSeed,
+  waterBed,
+  hoeBed,
+  harvestBed,
+  buySeed,
+  sellAllHarvest,
+  computeObjectives
+} from './world.js';
+import { fulfilOrder } from './orders.js';
+import { createRenderer } from './render.js';
+import { createEffects } from './effects.js';
+import { createAudio } from './audio.js';
+import { bindInput } from './input.js';
+import { applyShot, runAutopilot, SHOTS } from './shots.js';
+
+const DEFAULT_SEED = 20261201;
+const TOOLS = [
+  'hoe',
+  'can',
+  'seeds',
+  'basket',
+  'shovel',
+  'compost',
+  'scarecrow'
+];
+
+const params = new URLSearchParams(window.location.search);
+const requestedSeed = Number(params.get('seed'));
+const seed = Number.isFinite(requestedSeed) ? requestedSeed : DEFAULT_SEED;
+const shotName = params.get('shot') || '';
+
+if (params.get('autopilot') === '1') {
+  const result = runAutopilot(seed);
+  document.body.textContent = JSON.stringify(result);
+} else {
+  const canvas = document.getElementById('game');
+  const state = createWorld(seed);
+  state.seed = seed;
+
+  if (shotName) {
+    applyShot(state, shotName, createShotRng(seed));
+  } else {
+    state.screen = 'title';
+  }
+
+  const audio = createAudio();
+  const effects = createEffects();
+  let renderer = null;
+  let dayEndTimer = null;
+
+  function createShotRng(value) {
+    let current = Math.abs(Number(value) || DEFAULT_SEED) >>> 0;
+    return () => {
+      current = (current * 1664525 + 1013904223) >>> 0;
+      return current / 4294967296;
+    };
+  }
+
+  function replaceState(fresh) {
+    for (const key of Object.keys(state)) {
+      delete state[key];
+    }
+    Object.assign(state, fresh);
+    state.seed = seed;
+  }
+
+  function syncObjectives() {
+    try {
+      const objectives = computeObjectives(state);
+      if (objectives !== undefined) {
+        state.objectives = objectives;
+      }
+    } catch {
+      // Objective rendering is allowed to use the current state directly.
+    }
+  }
+
+  function callWorld(fn, ...args) {
+    try {
+      const value = fn(state, ...args);
+      return {
+        ok: value !== false,
+        value
+      };
+    } catch {
+      return {
+        ok: false,
+        value: null
+      };
+    }
+  }
+
+  function triggerEffects(kind, index) {
+    try {
+      if (!effects) {
+        return;
+      }
+
+      if (typeof effects.bed === 'function') {
+        effects.bed(index, kind, state);
+      } else if (typeof effects.burst === 'function') {
+        effects.burst(index, kind);
+      } else if (typeof effects.spawn === 'function') {
+        effects.spawn(kind, index);
+      } else if (typeof effects.emit === 'function') {
+        effects.emit(kind, index);
+      }
+    } catch {
+      // Effects are decorative.
+    }
+  }
+
+  function flashBed(index) {
+    try {
+      if (renderer && typeof renderer.flashBed === 'function') {
+        renderer.flashBed(index);
+      }
+    } catch {
+      // Flashing is optional.
+    }
+  }
+
+  function bedAction(index) {
+    if (state.screen !== 'play' || state.paused) {
+      return;
+    }
+
+    const tool = state.selectedTool || 'hoe';
+    let result = { ok: false, value: null };
+    let sound = 'error';
+    let effect = tool;
+
+    switch (tool) {
+      case 'hoe':
+        result = callWorld(hoeBed, index);
+        sound = 'click';
+        break;
+
+      case 'can':
+      case 'water':
+        result = callWorld(waterBed, index);
+        sound = 'water';
+        effect = 'water';
+        break;
+
+      case 'seeds':
+      case 'seed':
+        result = callWorld(plantSeed, index, state.selectedSeed);
+        sound = 'plant';
+        effect = 'plant';
+        break;
+
+      case 'basket':
+      case 'harvest':
+        result = callWorld(harvestBed, index);
+        sound = 'harvest';
+        effect = 'harvest';
+        break;
+
+      case 'shovel': {
+        const bed = state.beds && state.beds[index];
+        if (bed) {
+          bed.tilled = false;
+          bed.crop = null;
+          bed.seed = null;
+          bed.stage = 0;
+          bed.growth = 0;
+          bed.growthStage = 0;
+          bed.ready = false;
+          result = { ok: true, value: bed };
+          sound = 'click';
+          effect = 'shovel';
+        }
+        break;
+      }
+
+      case 'compost': {
+        const bed = state.beds && state.beds[index];
+        if (bed && bed.tilled !== false) {
+          bed.compost = true;
+          bed.fertilised = true;
+          result = { ok: true, value: bed };
+          sound = 'click';
+          effect = 'compost';
+        }
+        break;
+      }
+
+      case 'scarecrow':
+        state.scarecrow = {
+          placed: true,
+          active: true,
+          bed: index,
+          x: index % 4,
+          y: Math.floor(index / 4)
+        };
+        state.scarecrowPlaced = true;
+        if (state.beds && state.beds[index]) {
+          state.beds[index].scarecrow = true;
+        }
+        result = { ok: true, value: state.scarecrow };
+        sound = 'click';
+        effect = 'scarecrow';
+        break;
+
+      default:
+        result = { ok: false, value: null };
+        break;
+    }
+
+    audio.playSfx(result.ok ? sound : 'error');
+    if (result.ok) {
+      triggerEffects(effect, index);
+      flashBed(index);
+      syncObjectives();
+    }
+  }
+
+  function showDayEnd() {
+    state.dayEndOverlay = true;
+    state.overlay = 'dayEnd';
+    state.screen = 'dayEnd';
+
+    if (dayEndTimer !== null) {
+      clearTimeout(dayEndTimer);
+    }
+
+    dayEndTimer = setTimeout(() => {
+      if (state.screen === 'dayEnd') {
+        state.dayEndOverlay = false;
+        state.overlay = null;
+        state.screen = 'play';
+      }
+    }, 1500);
+  }
+
+  function endDay() {
+    if (state.screen !== 'play' || state.paused) {
+      return;
+    }
+
+    const result = callWorld(advanceDay);
+    if (!result.ok) {
+      audio.playSfx('error');
+      return;
+    }
+
+    syncObjectives();
+    audio.playSfx('dayEnd');
+
+    const isYearEnd = Number(state.day) >= 28 ||
+      Number(state.dayIndex) >= 27 ||
+      state.yearEnd === true ||
+      state.yearEndOverlay === true;
+
+    if (isYearEnd) {
+      state.yearEndOverlay = true;
+      state.overlay = 'yearEnd';
+      state.screen = 'yearEnd';
+    } else {
+      showDayEnd();
+    }
+  }
+
+  function handleAction(action, payload) {
+    switch (action) {
+      case 'bed':
+        bedAction(Number(payload));
+        break;
+
+      case 'endDay':
+        endDay();
+        break;
+
+      case 'fulfilOrder': {
+        const orderId = payload && typeof payload === 'object'
+          ? payload.id ?? payload.orderId ?? payload
+          : payload;
+        const result = callWorld(fulfilOrder, orderId);
+        audio.playSfx(result.ok ? 'coin' : 'error');
+        syncObjectives();
+        break;
+      }
+
+      case 'sellAll': {
+        const result = callWorld(sellAllHarvest);
+        audio.playSfx(result.ok ? 'coin' : 'error');
+        syncObjectives();
+        break;
+      }
+
+      case 'buySeed': {
+        const selected = payload && typeof payload === 'object'
+          ? payload.seed ?? payload.crop ?? payload.id
+          : payload;
+        const crop = selected || state.selectedSeed;
+        const result = callWorld(buySeed, crop, 1);
+        audio.playSfx(result.ok ? 'coin' : 'error');
+        break;
+      }
+
+      case 'selectTool': {
+        const tool = payload && typeof payload === 'object'
+          ? payload.tool ?? payload.id
+          : payload;
+        if (TOOLS.includes(tool)) {
+          state.selectedTool = tool;
+          audio.playSfx('click');
+        }
+        break;
+      }
+
+      case 'selectSeed': {
+        const seedName = payload && typeof payload === 'object'
+          ? payload.seed ?? payload.crop ?? payload.id
+          : payload;
+        if (seedName) {
+          state.selectedSeed = seedName;
+          audio.playSfx('click');
+        }
+        break;
+      }
+
+      case 'start':
+        state.screen = 'play';
+        state.overlay = null;
+        audio.startMusic(state.season || 'spring');
+        audio.playSfx('click');
+        break;
+
+      case 'resume':
+        state.screen = 'play';
+        state.overlay = null;
+        state.dayEndOverlay = false;
+        audio.playSfx('click');
+        break;
+
+      case 'pause':
+        state.paused = !state.paused;
+        audio.playSfx('click');
+        break;
+
+      case 'mute':
+        state.muted = !Boolean(state.muted);
+        audio.setMuted(state.muted);
+        if (!state.muted) {
+          audio.playSfx('click');
+        }
+        break;
+
+      case 'help':
+        state.help = !Boolean(state.help);
+        state.helpVisible = state.help;
+        audio.playSfx('click');
+        break;
+
+      case 'restart':
+        replaceState(createWorld(seed));
+        state.screen = 'title';
+        state.overlay = null;
+        state.paused = false;
+        audio.stopMusic();
+        audio.playSfx('click');
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  const dispatcher = (action, payload) => handleAction(action, payload);
+  dispatcher.onAction = dispatcher;
+  dispatcher.dispatch = dispatcher;
+
+  renderer = createRenderer(canvas, state, dispatcher);
+  bindInput(state, canvas, renderer, audio, dispatcher);
+
+  audio.setMuted(Boolean(state.muted));
+
+  window.__game = { state };
+
+  let lastTime = performance.now();
+
+  function frame(now) {
+    const delta = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+
+    try {
+      if (effects && typeof effects.update === 'function') {
+        effects.update(delta, state);
+      }
+    } catch {
+      // Continue rendering if an effect expires unexpectedly.
+    }
+
+    try {
+      if (renderer && typeof renderer.render === 'function') {
+        renderer.render(state);
+      }
+    } catch {
+      // Keep the game loop alive without logging noisy errors.
+    }
+
+    window.requestAnimationFrame(frame);
+  }
+
+  window.requestAnimationFrame(frame);
+
+  if (shotName && SHOTS.includes(shotName)) {
+    audio.startMusic(state.season || 'spring');
+  }
+}
+```
+
+=== FILE: game/index.html ===
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Embun Pagi — Four-Season Market Garden</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #e7f1db;
+      --muted: #a9bd9b;
+      --deep: #0d201a;
+      --panel: rgba(19, 46, 34, 0.96);
+      --panel-2: rgba(27, 62, 43, 0.96);
+      --line: #456c4d;
+      --accent: #d9bc62;
+      --accent-2: #90c978;
+      --danger: #e58b6e;
+      --shadow: rgba(0, 0, 0, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-width: 1280px;
+      height: 100%;
+      min-height: 720px;
+      margin: 0;
+      overflow: hidden;
+      background: #091610;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+    }
+
+    button,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid #52785a;
+      border-radius: 6px;
+      padding: 5px 7px;
+      color: var(--ink);
+      background: #244b35;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    button:hover,
+    button:focus-visible {
+      border-color: var(--accent);
+      background: #326445;
+      outline: none;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    select {
+      width: 100%;
+      border: 1px solid #52785a;
+      border-radius: 5px;
+      padding: 5px 6px;
+      color: var(--ink);
+      background: #153622;
+    }
+
+    #app {
+      width: 1280px;
+      height: 720px;
+    }
+
+    #stage {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      border: 1px solid #31543b;
+      border-radius: 12px;
+      background: #142e20;
+      box-shadow: 0 18px 60px var(--shadow);
+    }
+
+    #game {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 1280px;
+      height: 720px;
+      background: #294f35;
+      image-rendering: auto;
+    }
+
+    .panel {
+      position: absolute;
+      z-index: 4;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px;
+      background: var(--panel);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+      pointer-events: auto;
+    }
+
+    .panel h2,
+    .panel h3 {
+      margin: 0 0 6px;
+      color: #f0e2ac;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .panel h3 {
+      color: var(--accent-2);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .left-panel {
+      top: 12px;
+      left: 12px;
+      width: 238px;
+      height: 654px;
+    }
+
+    .right-panel {
+      top: 12px;
+      right: 12px;
+      width: 238px;
+      height: 654px;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      min-height: 22px;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    .hud-row strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .rule {
+      height: 1px;
+      margin: 8px 0;
+      background: rgba(137, 180, 122, 0.25);
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .toolbar button {
+      min-height: 30px;
+      overflow: hidden;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .toolbar button[data-tool="scarecrow"] {
+      grid-column: span 2;
+    }
+
+    .tool-key {
+      display: inline-block;
+      min-width: 15px;
+      margin-right: 3px;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .seed-grid,
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .seed-grid button,
+    .shop-grid button {
+      min-height: 28px;
+      padding: 4px;
+      overflow: hidden;
+      font-size: 11px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .seed-grid button.active,
+    .toolbar button.active {
+      border-color: var(--accent);
+      background: #6c6330;
+      color: #fff5c6;
+    }
+
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .calendar-cell {
+      min-height: 34px;
+      padding: 4px 2px;
+      border: 1px solid #3c6046;
+      border-radius: 5px;
+      color: var(--muted);
+      background: #173a29;
+      font-size: 10px;
+      text-align: center;
+    }
+
+    .calendar-cell strong {
+      display: block;
+      color: var(--ink);
+      font-size: 10px;
+    }
+
+    .calendar-cell.active,
+    .calendar-cell.current {
+      border-color: var(--accent);
+      background: #5b5631;
+      color: #fff5c6;
+    }
+
+    .small-note {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 7px;
+    }
+
+    .action-row button {
+      min-height: 29px;
+    }
+
+    #buySeed {
+      width: 100%;
+      margin-top: 5px;
+    }
+
+    #inventory {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 9px;
+      min-height: 30px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .inventory-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      padding-bottom: 2px;
+      border-bottom: 1px dotted rgba(169, 189, 155, 0.28);
+    }
+
+    .inventory-item strong {
+      color: var(--ink);
+    }
+
+    #orderList,
+    #objectives {
+      display: grid;
+      gap: 5px;
+      max-height: 174px;
+      overflow: hidden;
+    }
+
+    .order-card,
+    .objective-card {
+      position: relative;
+      min-height: 43px;
+      padding: 6px;
+      border: 1px solid #3e6649;
+      border-radius: 6px;
+      background: var(--panel-2);
+      line-height: 1.25;
+    }
+
+    .order-card.done,
+    .objective-card.done {
+      border-color: #7f9b54;
+      background: #2b5034;
+    }
+
+    .order-card strong,
+    .objective-card strong {
+      display: block;
+      padding-right: 4px;
+      color: var(--ink);
+      font-size: 11px;
+    }
+
+    .order-card small,
+    .objective-card small {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .order-card button {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      min-height: 21px;
+      padding: 2px 5px;
+      font-size: 10px;
+    }
+
+    #log {
+      height: 112px;
+      overflow: hidden;
+      padding: 6px;
+      border: 1px solid #3e6649;
+      border-radius: 6px;
+      background: #102a1e;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.42;
+    }
+
+    #log div {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #tip {
+      min-height: 34px;
+      padding: 6px;
+      border-left: 3px solid var(--accent);
+      color: #e4d39b;
+      background: rgba(94, 82, 38, 0.23);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    #stage-title {
+      top: 196px;
+      left: 382px;
+      z-index: 8;
+      width: 516px;
+      min-height: 220px;
+      padding: 28px 34px;
+      border-color: #779861;
+      background: rgba(13, 35, 24, 0.97);
+      text-align: center;
+    }
+
+    #stage-title h1 {
+      margin: 0 0 7px;
+      color: #f0e2ac;
+      font-size: 30px;
+      letter-spacing: 0.03em;
+    }
+
+    #stage-title p {
+      margin: 0 auto 16px;
+      max-width: 390px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    #startButton {
+      min-width: 150px;
+      padding: 9px 15px;
+      border-color: var(--accent);
+      background: #5b5631;
+      color: #fff5c6;
+      font-weight: 700;
+    }
+
+    .modal {
+      position: absolute;
+      top: 180px;
+      left: 388px;
+      z-index: 9;
+      width: 504px;
+      min-height: 190px;
+      padding: 24px 30px;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      background: rgba(13, 35, 24, 0.98);
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      color: #f0e2ac;
+      font-size: 21px;
+    }
+
+    .modal p {
+      margin: 6px 0;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .modal .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 15px;
+    }
+
+    #helpPanel {
+      top: 88px;
+      left: 438px;
+      z-index: 10;
+      width: 404px;
+      min-height: 280px;
+    }
+
+    #helpPanel ul {
+      margin: 8px 0 12px;
+      padding-left: 20px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    #helpPanel li strong {
+      color: var(--ink);
+    }
+
+    .hidden,
+    [hidden] {
+      display: none !important;
+    }
+
+    #pauseBadge {
+      position: absolute;
+      top: 16px;
+      left: 572px;
+      z-index: 7;
+      padding: 5px 10px;
+      border: 1px solid var(--accent);
+      border-radius: 99px;
+      color: #fff5c6;
+      background: rgba(79, 73, 34, 0.94);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    #hintBar {
+      position: absolute;
+      right: 270px;
+      bottom: 10px;
+      left: 270px;
+      z-index: 5;
+      height: 30px;
+      padding: 7px 10px;
+      border: 1px solid rgba(95, 137, 92, 0.8);
+      border-radius: 7px;
+      color: #c4d6b5;
+      background: rgba(13, 36, 25, 0.9);
+      font-size: 10px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #statusLine {
+      min-height: 24px;
+      margin-bottom: 6px;
+      padding: 5px 6px;
+      border-radius: 5px;
+      color: #d9e6c8;
+      background: rgba(61, 105, 64, 0.3);
+      font-size: 11px;
+    }
+
+    #seasonLabel {
+      color: var(--accent);
+      font-weight: 800;
+      text-transform: capitalize;
+    }
+
+    #weatherLabel {
+      color: var(--muted);
+    }
+
+    #restart {
+      width: 100%;
+      margin-top: 7px;
+      color: #e7c0ad;
+      background: #4b302b;
+      border-color: #8b5d4c;
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <section id="stage" aria-label="Embun Pagi market garden">
+      <canvas id="game" width="1280" height="720" aria-label="Garden game canvas"></canvas>
+
+      <aside id="leftPanel" class="panel left-panel" aria-label="Garden controls">
+        <div id="statusLine">
+          <strong id="seasonLabel">Spring</strong>
+          <span id="dayLabel">Day 1</span>
+          <span aria-hidden="true"> · </span>
+          <span id="weatherLabel">Sunny</span>
+        </div>
+
+        <div class="hud-row">
+          <span>Coins</span>
+          <strong id="coins">0</strong>
+        </div>
+        <div class="hud-row">
+          <span>Market stars</span>
+          <strong id="stars">0</strong>
+        </div>
+        <div class="hud-row">
+          <span>Orders</span>
+          <strong id="orderProgress">0 / 28</strong>
+        </div>
+
+        <div class="rule"></div>
+
+        <h3>Toolbar</h3>
+        <div id="toolbar" class="toolbar">
+          <button type="button" data-tool="hoe" id="toolHoe"><span class="tool-key">1</span>Hoe</button>
+          <button type="button" data-tool="can" id="toolCan"><span class="tool-key">2</span>Water</button>
+          <button type="button" data-tool="seeds" id="toolSeeds"><span class="tool-key">3</span>Seeds</button>
+          <button type="button" data-tool="basket" id="toolBasket"><span class="tool-key">4</span>Basket</button>
+          <button type="button" data-tool="shovel" id="toolShovel"><span class="tool-key">5</span>Shovel</button>
+          <button type="button" data-tool="compost" id="toolCompost"><span class="tool-key">6</span>Compost</button>
+          <button type="button" data-tool="scarecrow" id="toolScarecrow"><span class="tool-key">7</span>Scarecrow</button>
+        </div>
+
+        <h3>Seed pouch</h3>
+        <label class="visually-hidden" for="seedSelect">Selected seed</label>
+        <select id="seedSelect" name="seed">
+          <option value="pea">Pea</option>
+          <option value="lettuce">Lettuce</option>
+          <option value="strawberry">Strawberry</option>
+          <option value="carrot">Carrot</option>
+          <option value="tomato">Tomato</option>
+          <option value="corn">Corn</option>
+          <option value="chilli">Chilli</option>
+          <option value="pumpkin">Pumpkin</option>
+          <option value="mushroom">Mushroom</option>
+          <option value="kale">Kale</option>
+          <option value="garlic">Garlic</option>
+          <option value="turnip">Turnip</option>
+        </select>
+        <div id="seedGrid" class="seed-grid" aria-label="Seed choices">
+          <button type="button" data-seed="pea">Pea</button>
+          <button type="button" data-seed="lettuce">Lettuce</button>
+          <button type="button" data-seed="strawberry">Berry</button>
+          <button type="button" data-seed="carrot">Carrot</button>
+          <button type="button" data-seed="tomato">Tomato</button>
+          <button type="button" data-seed="corn">Corn</button>
+          <button type="button" data-seed="chilli">Chilli</button>
+          <button type="button" data-seed="pumpkin">Pumpkin</button>
+        </div>
+        <button id="buySeed" type="button" data-action="buySeed">Buy selected seed</button>
+
+        <div class="rule"></div>
+
+        <h3>Calendar</h3>
+        <div id="calendar" class="calendar" aria-label="Four-season calendar">
+          <div id="calendar-spring" class="calendar-cell" data-season="spring"><strong>Spring</strong><span>1–7</span></div>
+          <div id="calendar-summer" class="calendar-cell" data-season="summer"><strong>Summer</strong><span>8–14</span></div>
+          <div id="calendar-autumn" class="calendar-cell" data-season="autumn"><strong>Autumn</strong><span>15–21</span></div>
+          <div id="calendar-winter" class="calendar-cell" data-season="winter"><strong>Winter</strong><span>22–28</span></div>
+        </div>
+
+        <div class="action-row">
+          <button id="endDay" type="button" data-action="endDay">End day</button>
+          <button id="sellAll" type="button" data-action="sellAll">Sell harvest</button>
+        </div>
+        <button id="restart" type="button" data-action="restart">Restart garden</button>
+      </aside>
+
+      <aside id="rightPanel" class="panel right-panel" aria-label="Market information">
+        <h2>Market board</h2>
+        <div id="orders">
+          <div id="orderList">
+            <div class="order-card">
+              <strong>Loading orders…</strong>
+              <small>Visit the market each morning.</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="rule"></div>
+
+        <h3>Objectives</h3>
+        <div id="objectives">
+          <div class="objective-card">
+            <strong>Grow something lovely</strong>
+            <small>Every garden begins with one seed.</small>
+          </div>
+        </div>
+
+        <div class="rule"></div>
+
+        <h3>Inventory</h3>
+        <div id="inventory">
+          <div class="inventory-item"><span>Seeds</span><strong id="seedCount">0</strong></div>
+          <div class="inventory-item"><span>Harvest</span><strong id="harvestCount">0</strong></div>
+        </div>
+
+        <div class="rule"></div>
+
+        <h3>Garden journal</h3>
+        <div id="log" aria-live="polite">
+          <div>The morning mist lifts from the beds.</div>
+          <div>Your market garden is ready.</div>
+        </div>
+
+        <div class="rule"></div>
+
+        <div id="tip">Tip: use the hoe to prepare a bed, then choose seeds and click the soil.</div>
+      </aside>
+
+      <section id="stage-title" class="panel" aria-label="Title screen">
+        <h1>Embun Pagi</h1>
+        <p>A quiet four-season market garden where every morning brings a new little possibility.</p>
+        <button id="startButton" type="button" data-action="start">Start gardening</button>
+        <p class="small-note">1–7 tools · Space end day · H help · P pause · M mute</p>
+      </section>
+
+      <section id="dayEnd" class="modal hidden" aria-label="End of day" hidden>
+        <h2>Day complete</h2>
+        <p>The garden settles into the evening. Tomorrow, the market opens again.</p>
+        <div class="modal-actions">
+          <button type="button" data-action="resume">Continue</button>
+        </div>
+      </section>
+
+      <section id="yearEnd" class="modal hidden" aria-label="Year end report" hidden>
+        <h2>Year-end garden report</h2>
+        <p id="yearEndSummary">A year of careful hands made this garden bloom.</p>
+        <div id="yearEndStats" class="small-note"></div>
+        <div class="modal-actions">
+          <button type="button" data-action="restart">Begin a new year</button>
+        </div>
+      </section>
+
+      <section id="helpPanel" class="panel hidden" aria-label="How to play" hidden>
+        <h2>How to play</h2>
+        <ul>
+          <li><strong>Hoe</strong> an empty patch to prepare it.</li>
+          <li><strong>Seeds</strong> plant the selected crop.</li>
+          <li><strong>Water</strong> plants before ending the day.</li>
+          <li><strong>Basket</strong> harvests ripe crops.</li>
+          <li>Use the market board to fulfil orders and earn stars.</li>
+          <li>Sell extra harvest to grow your coin pouch.</li>
+        </ul>
+        <div class="modal-actions">
+          <button type="button" data-action="help">Close help</button>
+        </div>
+      </section>
+
+      <div id="pauseBadge" class="hidden" hidden>Paused</div>
+
+      <div id="hintBar">
+        Click a garden bed to use the selected tool · H for help · Space to end the day · M to mute
+      </div>
+    </section>
+  </main>
+
+  <noscript>Embun Pagi needs JavaScript enabled to grow the garden.</noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
+```

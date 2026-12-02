@@ -1,0 +1,1208 @@
+=== FILE: game/src/config.js ===
+```js
+export const SEASONS = [
+  {
+    id: "spring",
+    name: "Spring",
+    label: "SPRING",
+    color: "#6FA96A",
+    backgroundColor: "#E9F4DD",
+    soilColor: "#795640",
+    days: 7,
+  },
+  {
+    id: "summer",
+    name: "Summer",
+    label: "SUMMER",
+    color: "#E7AD35",
+    backgroundColor: "#FFF2CB",
+    soilColor: "#946343",
+    days: 7,
+  },
+  {
+    id: "autumn",
+    name: "Autumn",
+    label: "AUTUMN",
+    color: "#C97143",
+    backgroundColor: "#F8E5D1",
+    soilColor: "#75503F",
+    days: 7,
+  },
+  {
+    id: "winter",
+    name: "Winter",
+    label: "WINTER",
+    color: "#729AB5",
+    backgroundColor: "#E4EFF4",
+    soilColor: "#625957",
+    days: 7,
+  },
+];
+
+export const GRID_SIZE = 4;
+export const BED_COUNT = GRID_SIZE * GRID_SIZE;
+export const DAYS_PER_YEAR = SEASONS.reduce(
+  (total, season) => total + season.days,
+  0,
+);
+export const YEAR_GOAL = 28;
+export const START_COINS = 40;
+export const COMPOST_COST = 4;
+export const SCARECROW_COST = 12;
+
+export const CROPS = [
+  {
+    id: "pea", name: "Pea", season: "spring",
+    growDays: 2, yield: 3, price: 4, seedCost: 3,
+    waterNeed: 1, soilNeed: 30,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#70A951", fruitColor: "#C4DD76", shape: "vine",
+    desc: "A quick spring vine with bright pods. A useful first market crop.",
+  },
+  {
+    id: "lettuce", name: "Lettuce", season: "spring",
+    growDays: 3, yield: 4, price: 5, seedCost: 4,
+    waterNeed: 2, soilNeed: 35,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#6BAE61", fruitColor: "#B7D97C", shape: "leafy",
+    desc: "Soft green leaves that reward steady watering and patient tending.",
+  },
+  {
+    id: "strawberry", name: "Strawberry", season: "spring",
+    growDays: 4, yield: 3, price: 8, seedCost: 6,
+    waterNeed: 3, soilNeed: 45,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#508E5B", fruitColor: "#DB6268", shape: "flower",
+    desc: "A flowering berry plant. Its flowers invite bees to adjacent beds.",
+  },
+  {
+    id: "tomato", name: "Tomato", season: "summer",
+    growDays: 3, yield: 4, price: 7, seedCost: 6,
+    waterNeed: 2, soilNeed: 45,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#548B49", fruitColor: "#DD654C", shape: "vine",
+    desc: "A generous summer vine with warm red fruit and a hearty harvest.",
+  },
+  {
+    id: "corn", name: "Corn", season: "summer",
+    growDays: 5, yield: 4, price: 9, seedCost: 7,
+    waterNeed: 3, soilNeed: 55,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#75964D", fruitColor: "#F1CB61", shape: "leafy",
+    desc: "Tall golden cobs. Give this slower summer crop time and rich soil.",
+  },
+  {
+    id: "chilli", name: "Chilli", season: "summer",
+    growDays: 4, yield: 3, price: 9, seedCost: 6,
+    waterNeed: 2, soilNeed: 40,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#56834E", fruitColor: "#E77640", shape: "bush",
+    desc: "A compact summer bush covered with small, bright market peppers.",
+  },
+  {
+    id: "pumpkin", name: "Pumpkin", season: "autumn",
+    growDays: 6, yield: 2, price: 18, seedCost: 9,
+    waterNeed: 3, soilNeed: 60,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#688047", fruitColor: "#DE923E", shape: "vine",
+    desc: "A sprawling autumn vine with a small harvest of valuable pumpkins.",
+  },
+  {
+    id: "carrot", name: "Carrot", season: "autumn",
+    growDays: 3, yield: 4, price: 6, seedCost: 4,
+    waterNeed: 1, soilNeed: 30,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#75A15A", fruitColor: "#E7984A", shape: "root",
+    desc: "A tidy autumn root crop with feathery tops and a generous yield.",
+  },
+  {
+    id: "mushroom", name: "Mushroom", season: "autumn",
+    growDays: 2, yield: 3, price: 7, seedCost: 5,
+    waterNeed: 2, soilNeed: 35,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#B3A28D", fruitColor: "#967A70", shape: "bush",
+    desc: "Quick-growing autumn clusters. Their rounded caps do not attract bees.",
+  },
+  {
+    id: "kale", name: "Kale", season: "winter",
+    growDays: 3, yield: 3, price: 8, seedCost: 5,
+    waterNeed: 1, soilNeed: 35,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#4F8172", fruitColor: "#83A88A", shape: "leafy",
+    desc: "Curled winter greens that bring a deep green patch to the cold season.",
+  },
+  {
+    id: "garlic", name: "Garlic", season: "winter",
+    growDays: 5, yield: 2, price: 15, seedCost: 7,
+    waterNeed: 1, soilNeed: 45,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#7A9E85", fruitColor: "#E4D9C6", shape: "root",
+    desc: "A patient winter planting with pale bulbs and a valuable harvest.",
+  },
+  {
+    id: "turnip", name: "Turnip", season: "winter",
+    growDays: 2, yield: 3, price: 6, seedCost: 4,
+    waterNeed: 2, soilNeed: 30,
+    seasonBonus: 1.5, offSeasonPenalty: 0.5,
+    color: "#729D70", fruitColor: "#B895BF", shape: "root",
+    desc: "A quick winter root with violet shoulders. Useful for late market orders.",
+  },
+];
+
+export const TOOLS = [
+  { id: "hoe", key: "1", name: "Hoe" },
+  { id: "can", key: "2", name: "Watering Can" },
+  { id: "seeds", key: "3", name: "Seeds" },
+  { id: "basket", key: "4", name: "Harvest Basket" },
+  { id: "shovel", key: "5", name: "Shovel" },
+  { id: "compost", key: "6", name: "Compost" },
+  { id: "scarecrow", key: "7", name: "Scarecrow" },
+];
+
+export const SEED_PRICES = Object.fromEntries(
+  CROPS.map((crop) => [crop.id, crop.seedCost]),
+);
+
+export const WEATHER_TYPES = [
+  {
+    id: "sunny",
+    label: "Sunny",
+    color: "#EAC35D",
+    weights: { spring: 34, summer: 42, autumn: 26, winter: 20 },
+  },
+  {
+    id: "cloudy",
+    label: "Cloudy",
+    color: "#A7B9C3",
+    weights: { spring: 24, summer: 16, autumn: 30, winter: 38 },
+  },
+  {
+    id: "rain",
+    label: "Rain",
+    color: "#739DBB",
+    weights: { spring: 22, summer: 15, autumn: 26, winter: 22 },
+  },
+  {
+    id: "heatwave",
+    label: "Heatwave",
+    color: "#DF8B54",
+    weights: { spring: 4, summer: 22, autumn: 3, winter: 0 },
+  },
+  {
+    id: "drizzle",
+    label: "Drizzle",
+    color: "#91ADB6",
+    weights: { spring: 16, summer: 5, autumn: 15, winter: 20 },
+  },
+];
+
+const CROP_INDEX = new Map(CROPS.map((crop) => [crop.id, crop]));
+
+export function cropById(id) {
+  return CROP_INDEX.get(id) ?? null;
+}
+
+function boundedDay(dayIndex) {
+  const day = Number.isFinite(dayIndex) ? Math.trunc(dayIndex) : 0;
+  return Math.max(0, Math.min(DAYS_PER_YEAR - 1, day));
+}
+
+export function seasonForDay(dayIndex) {
+  let remaining = boundedDay(dayIndex);
+  for (const season of SEASONS) {
+    if (remaining < season.days) return season;
+    remaining -= season.days;
+  }
+  return SEASONS[SEASONS.length - 1];
+}
+
+// Returns the human-readable day within a season: 1 through 7.
+export function seasonDay(dayIndex) {
+  let remaining = boundedDay(dayIndex);
+  for (const season of SEASONS) {
+    if (remaining < season.days) return remaining + 1;
+    remaining -= season.days;
+  }
+  return SEASONS[SEASONS.length - 1].days;
+}
+
+export function cropsForSeason(seasonId) {
+  return CROPS.filter((crop) => crop.season === seasonId);
+}
+
+// Shared here to avoid a world/orders import cycle. world.js re-exports this.
+// Progress is a fraction in [0, 1], suitable for a native progress element.
+export function computeObjectives(state) {
+  const stats = state.stats ?? {};
+  const winterReached = state.day >= 21 || state.seasonIndex >= 3;
+  const definitions = [
+    ["plant-8", "Plant 8 crops", stats.planted ?? 0, 8],
+    ["water-20", "Water beds 20 times", stats.watered ?? 0, 20],
+    ["harvest-12", "Harvest 12 produce", stats.harvested ?? 0, 12],
+    ["orders-7", "Fulfil 7 market orders", stats.ordersDone ?? 0, 7],
+    ["orders-14", "Fulfil 14 market orders", stats.ordersDone ?? 0, 14],
+    ["orders-21", "Fulfil 21 market orders", stats.ordersDone ?? 0, 21],
+    ["orders-28", "Fulfil 28 market orders", stats.ordersDone ?? 0, YEAR_GOAL],
+    ["coins-500", "Earn 500 coins", stats.coinsEarned ?? 0, 500],
+    ["reach-winter", "Reach winter", winterReached ? 1 : 0, 1],
+  ];
+
+  return definitions.map(([id, label, value, target]) => ({
+    id,
+    label,
+    done: value >= target,
+    progress: Math.max(0, Math.min(1, value / target)),
+  }));
+}
+```
+
+=== FILE: game/src/random.js ===
+```js
+const UINT32_RANGE = 4294967296;
+const MULBERRY_INCREMENT = 0x6d2b79f5;
+
+export function hashSeed(str) {
+  const text = String(str);
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function normalizeSeed(seed) {
+  if (typeof seed === "string") return hashSeed(seed);
+  if (typeof seed === "number" && Number.isFinite(seed)) return seed >>> 0;
+  return hashSeed(String(seed ?? 0));
+}
+
+function mix(state) {
+  let value = state >>> 0;
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / UINT32_RANGE;
+}
+
+export function mulberry32(seed = 0) {
+  let state = normalizeSeed(seed);
+  return function next() {
+    state = (state + MULBERRY_INCREMENT) >>> 0;
+    return mix(state);
+  };
+}
+
+export function makeRng(seed = 0) {
+  let state = normalizeSeed(seed);
+
+  function next() {
+    state = (state + MULBERRY_INCREMENT) >>> 0;
+    return mix(state);
+  }
+
+  function int(min, max) {
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max < min) {
+      throw new RangeError("RNG bounds must be safe integers with min <= max.");
+    }
+    const width = max - min + 1;
+    if (width > UINT32_RANGE) {
+      throw new RangeError("RNG integer ranges cannot exceed 2^32 values.");
+    }
+    return min + Math.floor(next() * width);
+  }
+
+  function pick(arr) {
+    if (!Array.isArray(arr)) {
+      throw new TypeError("RNG pick expects an array.");
+    }
+    if (arr.length === 0) {
+      throw new RangeError("RNG pick cannot choose from an empty array.");
+    }
+    return arr[int(0, arr.length - 1)];
+  }
+
+  function chance(p) {
+    if (!Number.isFinite(p) || p < 0 || p > 1) {
+      throw new RangeError("RNG probability must be between 0 and 1.");
+    }
+    return next() < p;
+  }
+
+  // Save this value, then pass it to makeRng to continue the same sequence.
+  function getState() {
+    return state >>> 0;
+  }
+
+  return { next, int, pick, chance, getState };
+}
+```
+
+=== FILE: game/src/world.js ===
+```js
+import {
+  BED_COUNT,
+  GRID_SIZE,
+  DAYS_PER_YEAR,
+  SEASONS,
+  CROPS,
+  WEATHER_TYPES,
+  START_COINS,
+  YEAR_GOAL,
+  COMPOST_COST,
+  SCARECROW_COST,
+  cropById,
+  seasonForDay,
+  seasonDay,
+  computeObjectives,
+} from "./config.js";
+import { makeRng } from "./random.js";
+import {
+  generateDailyOrders,
+  checkOrderExpiry,
+  marketPrice,
+  yearGoalProgress,
+} from "./orders.js";
+
+export { computeObjectives };
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function fail(reason) {
+  return { ok: false, reason };
+}
+
+function actionProblem(state) {
+  if (!state || !Array.isArray(state.beds)) return "The garden is unavailable.";
+  if (state.dayPhase === "complete") return "The market year has ended.";
+  if (state.paused) return "Resume the game to tend the garden.";
+  return null;
+}
+
+function bedTarget(state, bedIndex) {
+  const reason = actionProblem(state);
+  if (reason) return { bed: null, reason };
+  if (
+    !Number.isInteger(bedIndex) ||
+    bedIndex < 0 ||
+    bedIndex >= state.beds.length
+  ) {
+    return { bed: null, reason: "Choose a valid garden bed." };
+  }
+  return { bed: state.beds[bedIndex], reason: null };
+}
+
+function appendLog(state, messages) {
+  state.log.push(...messages);
+  if (state.log.length > 8) {
+    state.log.splice(0, state.log.length - 8);
+  }
+}
+
+function recordAction(state, message) {
+  state.objectives = computeObjectives(state);
+  appendLog(state, [message]);
+}
+
+// Stage 5 is reserved for ripe crops; growth below 1 never becomes harvestable.
+function stageForGrowth(growth) {
+  return growth >= 1 ? 5 : Math.min(4, Math.floor(clamp(growth, 0, 1) * 6));
+}
+
+function clearCrop(bed) {
+  bed.cropId = null;
+  bed.stage = 0;
+  bed.growth = 0;
+  bed.daysPlanted = 0;
+  bed.pest = false;
+  bed.dead = false;
+  bed.beeBonus = false;
+}
+
+function refreshGardenBonuses(state) {
+  const flowers = [];
+  state.beds.forEach((bed, index) => {
+    if (bed.cropId === "strawberry" && !bed.dead) flowers.push(index);
+  });
+
+  state.bees = flowers.length > 0 ? 2 : 0;
+  state.scarecrows = state.beds.filter((bed) => bed.scarecrow).length;
+
+  state.beds.forEach((bed, index) => {
+    const row = Math.floor(index / GRID_SIZE);
+    const column = index % GRID_SIZE;
+    bed.beeBonus = flowers.some((flowerIndex) => {
+      const flowerRow = Math.floor(flowerIndex / GRID_SIZE);
+      const flowerColumn = flowerIndex % GRID_SIZE;
+      return Math.abs(row - flowerRow) + Math.abs(column - flowerColumn) === 1;
+    });
+  });
+}
+
+function chooseWeather(rng, seasonId) {
+  const total = WEATHER_TYPES.reduce(
+    (sum, weather) => sum + (weather.weights[seasonId] ?? 0),
+    0,
+  );
+  let roll = rng.next() * total;
+  for (const weather of WEATHER_TYPES) {
+    roll -= weather.weights[seasonId] ?? 0;
+    if (roll < 0) return { type: weather.id, label: weather.label };
+  }
+  const fallback = WEATHER_TYPES[0];
+  return { type: fallback.id, label: fallback.label };
+}
+
+// Preview the next weather draw without consuming the saved random sequence.
+// advanceDay draws it again, so the displayed weather matches its resolution.
+function forecastWeather(state) {
+  return chooseWeather(
+    makeRng(state.rngState),
+    seasonForDay(state.day).id,
+  );
+}
+
+// Supply hints are a snapshot, never a reference to mutable inventory.
+// Keeping them on a temporary RNG facade preserves the three-argument API.
+function rngForOrders(state, rng) {
+  const harvest = {};
+  const ready = {};
+  const planted = {};
+  const growth = {};
+
+  for (const crop of CROPS) {
+    harvest[crop.id] = state.inventory.harvest[crop.id] ?? 0;
+    ready[crop.id] = 0;
+    planted[crop.id] = 0;
+    growth[crop.id] = 0;
+  }
+
+  for (const bed of state.beds) {
+    const crop = cropById(bed.cropId);
+    if (!crop || bed.dead) continue;
+    planted[crop.id] += 1;
+    growth[crop.id] = Math.max(growth[crop.id], bed.growth);
+    if (bed.stage === 5 && bed.growth >= 1) {
+      ready[crop.id] += crop.yield + (bed.beeBonus ? 1 : 0);
+    }
+  }
+
+  // Reserve existing supply for outstanding orders before offering new ones.
+  for (const order of state.orders) {
+    if (order.done || order.expired || state.day > order.deadlineDay) continue;
+    if (!(order.cropId in harvest)) continue;
+    const fromStorage = Math.min(harvest[order.cropId], order.qty);
+    harvest[order.cropId] -= fromStorage;
+    ready[order.cropId] = Math.max(
+      0,
+      ready[order.cropId] - (order.qty - fromStorage),
+    );
+  }
+
+  return {
+    ...rng,
+    orderContext: { harvest, ready, planted, growth },
+  };
+}
+
+function readyBedIndices(state) {
+  const indices = [];
+  state.beds.forEach((bed, index) => {
+    if (bed.cropId && !bed.dead && bed.stage === 5 && bed.growth >= 1) {
+      indices.push(index);
+    }
+  });
+  return indices;
+}
+
+function daySummary(state, weather, grown, completedDay, expiredOrders = 0) {
+  const readyBeds = readyBedIndices(state);
+  const goal = yearGoalProgress(state);
+  return {
+    day: state.day,
+    completedDay,
+    season: seasonForDay(state.day).id,
+    weather: { type: weather.type, label: weather.label },
+    grown,
+    harvestedReady: readyBeds.length,
+    readyBeds,
+    ordersDone: goal.done,
+    expiredOrders,
+    yearComplete: state.dayPhase === "complete",
+    goalReached: goal.done >= goal.total,
+  };
+}
+
+function creditSale(state, qty, coins) {
+  state.coins += coins;
+  state.stats.sold += qty;
+  state.stats.coinsEarned += coins;
+  state.xp += qty;
+}
+
+export function createWorld(seed = "embun-pagi") {
+  const rng = makeRng(seed);
+  const normalizedSeed = rng.getState();
+  const seeds = Object.fromEntries(CROPS.map((crop) => [crop.id, 0]));
+  const harvest = Object.fromEntries(CROPS.map((crop) => [crop.id, 0]));
+  seeds.pea = 4;
+  seeds.lettuce = 4;
+  seeds.strawberry = 3;
+
+  const state = {
+    seed: normalizedSeed,
+    rngState: normalizedSeed,
+    day: 0,
+    seasonIndex: 0,
+    coins: START_COINS,
+    stars: 0,
+    xp: 0,
+    beds: Array.from({ length: BED_COUNT }, () => ({
+      cropId: null,
+      stage: 0,
+      growth: 0,
+      water: 35,
+      soil: 80,
+      tilled: false,
+      pest: false,
+      beeBonus: false,
+      daysPlanted: 0,
+      dead: false,
+      scarecrow: false,
+    })),
+    inventory: { seeds, harvest },
+    weather: { type: "sunny", label: "Sunny" },
+    log: [
+      "Welcome to Embun Pagi. Till a bed, plant a seed, and tend the garden.",
+    ],
+    orders: [],
+    objectives: [],
+    stats: {
+      planted: 0,
+      watered: 0,
+      harvested: 0,
+      sold: 0,
+      ordersDone: 0,
+      coinsEarned: 0,
+    },
+    bees: 0,
+    scarecrows: 0,
+    marigold: false,
+    paused: false,
+    muted: false,
+    dayPhase: "morning",
+  };
+
+  state.orders = generateDailyOrders(
+    rngForOrders(state, rng),
+    state.day,
+    seasonForDay(state.day).id,
+  );
+  state.rngState = rng.getState();
+  state.weather = forecastWeather(state);
+  state.objectives = computeObjectives(state);
+  return state;
+}
+
+export function hoeBed(state, bedIndex) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return fail(reason);
+  if (bed.scarecrow) return fail("Move the scarecrow with the shovel first.");
+  if (bed.cropId) return fail("This bed already contains a crop.");
+  if (bed.tilled) return fail("This bed is already tilled.");
+
+  bed.tilled = true;
+  state.xp += 1;
+  recordAction(state, `Tilled bed ${bedIndex + 1}.`);
+  return { ok: true, reason: "The bed is ready for seeds." };
+}
+
+export function buySeed(state, cropId, n = 1) {
+  const problem = actionProblem(state);
+  if (problem) return fail(problem);
+  const crop = cropById(cropId);
+  if (!crop) return fail("That seed is not available.");
+  if (!Number.isSafeInteger(n) || n < 1) {
+    return fail("Choose a positive whole number of seeds.");
+  }
+  const cost = crop.seedCost * n;
+  if (!Number.isSafeInteger(cost) || state.coins < cost) {
+    return fail("Not enough coins for those seeds.");
+  }
+
+  state.coins -= cost;
+  state.inventory.seeds[crop.id] =
+    (state.inventory.seeds[crop.id] ?? 0) + n;
+  recordAction(state, `Bought ${n} ${crop.name} seed${n === 1 ? "" : "s"} for ${cost} coins.`);
+  return { ok: true, reason: "Seeds purchased.", cropId, qty: n, cost };
+}
+
+export function plantSeed(state, bedIndex, cropId) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return fail(reason);
+  const crop = cropById(cropId);
+  if (!crop) return fail("Choose a valid crop seed.");
+  if (!bed.tilled) return fail("Use the hoe on this bed first.");
+  if (bed.scarecrow) return fail("This bed is occupied by a scarecrow.");
+  if (bed.cropId || bed.dead) return fail("Clear this bed before planting.");
+  if ((state.inventory.seeds[crop.id] ?? 0) < 1) {
+    return fail(`Buy a ${crop.name} seed first.`);
+  }
+
+  state.inventory.seeds[crop.id] -= 1;
+  bed.cropId = crop.id;
+  bed.growth = 0;
+  bed.stage = 0;
+  bed.daysPlanted = 0;
+  bed.pest = false;
+  bed.dead = false;
+  state.stats.planted += 1;
+  state.xp += 2;
+  refreshGardenBonuses(state);
+  recordAction(state, `Planted ${crop.name} in bed ${bedIndex + 1}.`);
+  return { ok: true, reason: "Seed planted.", cropId: crop.id };
+}
+
+export function waterBed(state, bedIndex) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return fail(reason);
+  if (!bed.tilled) return fail("Till the bed before watering it.");
+  if (bed.scarecrow) return fail("This bed is occupied by a scarecrow.");
+  if (bed.water >= 100) return fail("This bed already has full moisture.");
+
+  const added = Math.min(45, 100 - bed.water);
+  bed.water = clamp(bed.water + 45, 0, 100);
+  state.stats.watered += 1;
+  state.xp += 1;
+  recordAction(state, `Watered bed ${bedIndex + 1}.`);
+  return { ok: true, reason: "Bed watered.", water: bed.water, added };
+}
+
+export function harvestBed(state, bedIndex) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return { ...fail(reason), crop: null, qty: 0, coins: 0 };
+  const crop = cropById(bed.cropId);
+  if (!crop || bed.dead || bed.stage !== 5 || bed.growth < 1) {
+    return {
+      ...fail("This bed has no ripe crop to harvest."),
+      crop: null,
+      qty: 0,
+      coins: 0,
+    };
+  }
+
+  const qty = crop.yield + (bed.beeBonus ? 1 : 0);
+  state.inventory.harvest[crop.id] =
+    (state.inventory.harvest[crop.id] ?? 0) + qty;
+  state.stats.harvested += qty;
+  state.xp += 4 + qty * 3;
+  clearCrop(bed);
+  refreshGardenBonuses(state);
+  recordAction(state, `Harvested ${qty} ${crop.name}. Produce is stored for orders or sale.`);
+  return {
+    ok: true,
+    reason: "Harvest stored.",
+    crop,
+    cropId: crop.id,
+    qty,
+    coins: 0,
+  };
+}
+
+export function applyCompost(state, bedIndex) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return fail(reason);
+  if (!bed.tilled) return fail("Till this bed before adding compost.");
+  if (bed.scarecrow) return fail("This bed is occupied by a scarecrow.");
+  if (bed.soil >= 100 && !bed.pest) {
+    return fail("This bed already has rich soil and no aphids.");
+  }
+  if (state.coins < COMPOST_COST) {
+    return fail(`Compost costs ${COMPOST_COST} coins.`);
+  }
+
+  const clearedPest = bed.pest;
+  state.coins -= COMPOST_COST;
+  bed.soil = clamp(bed.soil + 40, 0, 100);
+  bed.pest = false;
+  state.xp += 2;
+  recordAction(
+    state,
+    `Composted bed ${bedIndex + 1}${clearedPest ? " and cleared its aphids" : ""}.`,
+  );
+  return {
+    ok: true,
+    reason: "Compost applied.",
+    soil: bed.soil,
+    clearedPest,
+    cost: COMPOST_COST,
+  };
+}
+
+export function placeScarecrow(state, bedIndex) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return fail(reason);
+  if (bed.cropId || bed.dead || bed.scarecrow) {
+    return fail("Choose an empty bed for the scarecrow.");
+  }
+  if (state.coins < SCARECROW_COST) {
+    return fail(`A scarecrow costs ${SCARECROW_COST} coins.`);
+  }
+
+  state.coins -= SCARECROW_COST;
+  bed.scarecrow = true;
+  state.xp += 3;
+  refreshGardenBonuses(state);
+  recordAction(state, `Placed a scarecrow in bed ${bedIndex + 1}. Aphid risk is halved.`);
+  return {
+    ok: true,
+    reason: "Scarecrow placed.",
+    cost: SCARECROW_COST,
+    scarecrows: state.scarecrows,
+  };
+}
+
+export function shovelBed(state, bedIndex) {
+  const { bed, reason } = bedTarget(state, bedIndex);
+  if (reason) return fail(reason);
+  if (!bed.cropId && !bed.pest && !bed.dead && !bed.scarecrow) {
+    return fail("This bed is already empty.");
+  }
+
+  const removedCropId = bed.cropId;
+  const removedScarecrow = Boolean(bed.scarecrow);
+  clearCrop(bed);
+  bed.scarecrow = false;
+  refreshGardenBonuses(state);
+  recordAction(state, `Cleared bed ${bedIndex + 1}. Its moisture and soil were preserved.`);
+  return {
+    ok: true,
+    reason: "Bed cleared.",
+    removedCropId,
+    removedScarecrow,
+  };
+}
+
+export function sellHarvest(state, cropId, qty = 1) {
+  const problem = actionProblem(state);
+  if (problem) return { ...fail(problem), coins: 0 };
+  const crop = cropById(cropId);
+  if (!crop) return { ...fail("That crop is not available."), coins: 0 };
+  if (!Number.isSafeInteger(qty) || qty < 1) {
+    return { ...fail("Choose a positive whole quantity to sell."), coins: 0 };
+  }
+  const stored = state.inventory.harvest[crop.id] ?? 0;
+  if (stored < qty) {
+    return { ...fail("There is not enough harvested produce."), coins: 0 };
+  }
+
+  const unitPrice = marketPrice(crop.id, seasonForDay(state.day).id);
+  const coins = qty * unitPrice;
+  state.inventory.harvest[crop.id] = stored - qty;
+  creditSale(state, qty, coins);
+  recordAction(state, `Sold ${qty} ${crop.name} for ${coins} coins.`);
+  return {
+    ok: true,
+    reason: "Produce sold.",
+    cropId: crop.id,
+    qty,
+    unitPrice,
+    coins,
+  };
+}
+
+export function sellAllHarvest(state) {
+  const problem = actionProblem(state);
+  if (problem) return { ...fail(problem), coins: 0, qty: 0, sales: [] };
+
+  const seasonId = seasonForDay(state.day).id;
+  const sales = [];
+  let qty = 0;
+  let coins = 0;
+
+  for (const crop of CROPS) {
+    const count = state.inventory.harvest[crop.id] ?? 0;
+    if (count <= 0) continue;
+    const unitPrice = marketPrice(crop.id, seasonId);
+    const proceeds = count * unitPrice;
+    sales.push({ cropId: crop.id, qty: count, unitPrice, coins: proceeds });
+    qty += count;
+    coins += proceeds;
+  }
+
+  if (qty === 0) {
+    return { ...fail("There is no harvested produce to sell."), coins: 0, qty: 0, sales: [] };
+  }
+
+  for (const sale of sales) state.inventory.harvest[sale.cropId] = 0;
+  creditSale(state, qty, coins);
+  recordAction(state, `Sold all ${qty} stored produce for ${coins} coins.`);
+  return { ok: true, reason: "All produce sold.", qty, coins, sales };
+}
+
+export function advanceDay(state) {
+  const problem = actionProblem(state);
+  if (problem) {
+    const weather = state?.weather ?? { type: "sunny", label: "Sunny" };
+    return {
+      events: [problem],
+      summary: state && Array.isArray(state.beds)
+        ? daySummary(state, weather, [], null)
+        : null,
+    };
+  }
+
+  const completedDay = state.day;
+  const season = seasonForDay(completedDay);
+  const rng = makeRng(state.rngState);
+  const weather = chooseWeather(rng, season.id);
+  const events = [`${season.name} day ${seasonDay(completedDay)}: ${weather.label}.`];
+  const growthBefore = state.beds.map((bed) => bed.growth);
+
+  refreshGardenBonuses(state);
+
+  if (weather.type === "rain") {
+    for (const bed of state.beds) bed.water = clamp(bed.water + 60, 0, 100);
+    events.push("Rain added 60 moisture to every bed.");
+  }
+
+  // Heatwaves lose 45 moisture in total; other days lose 25.
+  // Cloudy and drizzle use the normal decay without an extra watering bonus.
+  const waterLoss = weather.type === "heatwave" ? 45 : 25;
+
+  for (const bed of state.beds) {
+    const crop = cropById(bed.cropId);
+    if (bed.tilled && crop && !bed.dead) {
+      bed.daysPlanted += 1;
+      const waterFactor = bed.water >= 40 ? 1 : bed.water >= 15 ? 0.5 : 0.15;
+      const soilFactor = 0.6 + bed.soil / 250;
+      const seasonFactor = crop.season === season.id ? 1.25 : 0.6;
+      const beeFactor = bed.beeBonus ? 1.3 : 1;
+      const dailyGrowth =
+        (1 / crop.growDays) *
+        waterFactor *
+        soilFactor *
+        seasonFactor *
+        beeFactor;
+      bed.growth = clamp(bed.growth + dailyGrowth, 0, 1);
+      bed.stage = stageForGrowth(bed.growth);
+    }
+
+    bed.water = clamp(bed.water - waterLoss, 0, 100);
+    bed.soil = clamp(bed.soil - 4, 0, 100);
+  }
+
+  const plantedBeds = [];
+  state.beds.forEach((bed, index) => {
+    if (bed.tilled && bed.cropId && !bed.dead) plantedBeds.push(index);
+  });
+
+  const pestChance = state.scarecrows > 0 ? 0.06 : 0.12;
+  if (plantedBeds.length > 0 && rng.chance(pestChance)) {
+    const bedIndex = rng.pick(plantedBeds);
+    const bed = state.beds[bedIndex];
+    const crop = cropById(bed.cropId);
+    // An outbreak halves accumulated growth once, including on an infested bed.
+    bed.pest = true;
+    bed.growth = clamp(bed.growth * 0.5, 0, 1);
+    bed.stage = stageForGrowth(bed.growth);
+    events.push(`Aphids hit ${crop.name} in bed ${bedIndex + 1}; its growth was halved.`);
+  }
+
+  const grown = [];
+  state.beds.forEach((bed, index) => {
+    if (bed.growth > growthBefore[index]) grown.push(index);
+  });
+
+  const readyCount = readyBedIndices(state).length;
+  if (readyCount > 0) {
+    events.push(`${readyCount} bed${readyCount === 1 ? " is" : "s are"} ready to harvest.`);
+  }
+
+  let expired;
+  if (completedDay === DAYS_PER_YEAR - 1) {
+    // Keep day in 0..27. Resolving day 27 closes the 28th and final day.
+    state.dayPhase = "complete";
+    state.weather = weather;
+    expired = checkOrderExpiry(state);
+    events.push(
+      `The market year is complete: ${state.stats.ordersDone}/${YEAR_GOAL} orders fulfilled.`,
+    );
+    if (state.stats.ordersDone >= YEAR_GOAL) {
+      events.push("The garden reached its yearly market goal!");
+    }
+  } else {
+    state.day += 1;
+    const nextSeason = seasonForDay(state.day);
+    state.seasonIndex = SEASONS.findIndex((entry) => entry.id === nextSeason.id);
+    state.dayPhase = "morning";
+
+    if (nextSeason.id !== season.id) {
+      events.push(`${nextSeason.name} begins. Water, soil, and living crops carry over.`);
+    }
+
+    expired = checkOrderExpiry(state);
+    state.orders.push(
+      ...generateDailyOrders(rngForOrders(state, rng), state.day, nextSeason.id),
+    );
+    events.push("Three fresh market orders arrived.");
+  }
+
+  if (expired.length > 0) {
+    events.push(`${expired.length} unfinished market order${expired.length === 1 ? "" : "s"} expired.`);
+  }
+
+  state.rngState = rng.getState();
+  if (state.dayPhase !== "complete") state.weather = forecastWeather(state);
+  state.objectives = computeObjectives(state);
+  appendLog(state, events);
+
+  // The summary describes the resolved day; state.weather forecasts the new day.
+  return {
+    events,
+    summary: daySummary(state, weather, grown, completedDay, expired.length),
+  };
+}
+```
+
+=== FILE: game/src/orders.js ===
+```js
+import {
+  CROPS,
+  DAYS_PER_YEAR,
+  YEAR_GOAL,
+  cropById,
+  seasonForDay,
+  computeObjectives,
+} from "./config.js";
+
+function positiveCount(value) {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
+function appendLog(state, message) {
+  if (!Array.isArray(state.log)) state.log = [];
+  state.log.push(message);
+  if (state.log.length > 8) {
+    state.log.splice(0, state.log.length - 8);
+  }
+}
+
+function weightedPick(candidates, weightFor, next) {
+  const weights = candidates.map(weightFor);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = next() * total;
+  for (let index = 0; index < candidates.length; index += 1) {
+    roll -= weights[index];
+    if (roll < 0) return candidates[index];
+  }
+  return candidates[candidates.length - 1];
+}
+
+export function marketPrice(cropId, seasonId) {
+  const crop = cropById(cropId);
+  if (!crop) return 0;
+  const multiplier = crop.season === seasonId
+    ? crop.seasonBonus
+    : crop.offSeasonPenalty;
+  return Math.max(1, Math.round(crop.price * multiplier));
+}
+
+// Orders pay a 25% premium above the crop's rounded in-season market value.
+export function ORDER_REWARD(crop, qty) {
+  const definition = typeof crop === "string" ? cropById(crop) : crop;
+  if (
+    !definition ||
+    !Number.isSafeInteger(qty) ||
+    qty < 1 ||
+    !Number.isFinite(definition.price) ||
+    !Number.isFinite(definition.seasonBonus)
+  ) {
+    return 0;
+  }
+  const peakUnitPrice = Math.max(
+    1,
+    Math.round(definition.price * definition.seasonBonus),
+  );
+  return Math.ceil(peakUnitPrice * qty * 1.25);
+}
+
+// Accepts makeRng() or a seeded random function.
+// Optional rng.orderContext is a read-only supply snapshot:
+// { harvest: counts, ready: counts, planted: bedCounts, growth: fractions }.
+// Without hints, orders use seasonal crops and yield-scaled quantities.
+// With hints, stored or ripe produce takes priority over growing crops.
+// A request never exceeds known unreserved supply when at least 2 units exist.
+export function generateDailyOrders(rng, dayIndex, seasonId) {
+  if (
+    !Number.isInteger(dayIndex) ||
+    dayIndex < 0 ||
+    dayIndex >= DAYS_PER_YEAR
+  ) {
+    return [];
+  }
+  if (
+    typeof rng !== "function" &&
+    (!rng || typeof rng.next !== "function")
+  ) {
+    throw new TypeError("Daily orders require a seeded RNG.");
+  }
+
+  const next = typeof rng === "function" ? rng : () => rng.next();
+  const currentSeasonId = seasonId ?? seasonForDay(dayIndex).id;
+  const context = rng.orderContext ?? {};
+  const harvested = context.harvest ?? {};
+  const ripe = context.ready ?? {};
+  const planted = context.planted ?? {};
+  const growth = context.growth ?? {};
+  const remaining = new Map(
+    CROPS.map((crop) => [
+      crop.id,
+      positiveCount(harvested[crop.id]) + positiveCount(ripe[crop.id]),
+    ]),
+  );
+
+  const seasonal = CROPS.filter((crop) => crop.season === currentSeasonId);
+  const fallback = seasonal.length > 0 ? seasonal : CROPS;
+  const selected = new Set();
+  const orders = [];
+
+  for (let slot = 0; slot < 3; slot += 1) {
+    const supplied = CROPS.filter((crop) => remaining.get(crop.id) >= 2);
+    const growing = CROPS.filter((crop) => positiveCount(planted[crop.id]) > 0);
+    let candidates = supplied.length > 0
+      ? supplied
+      : growing.length > 0
+        ? growing
+        : fallback;
+
+    // Prefer different crops when the same supply tier offers a choice.
+    const unused = candidates.filter((crop) => !selected.has(crop.id));
+    if (unused.length > 0) candidates = unused;
+
+    const crop = weightedPick(
+      candidates,
+      (candidate) => {
+        const seasonalWeight = candidate.season === currentSeasonId ? 4 : 1;
+        const readiness = Number.isFinite(growth[candidate.id])
+          ? Math.max(0, Math.min(1, growth[candidate.id]))
+          : 0;
+        return seasonalWeight * (1 + readiness * 2);
+      },
+      next,
+    );
+
+    const available = remaining.get(crop.id);
+    // At most one extra unit beyond a normal harvest; a second planting or
+    // pollination can cover that extra unit when no supply is known yet.
+    let maxQty = Math.min(5, Math.max(2, crop.yield + 1));
+    if (available >= 2) maxQty = Math.min(maxQty, available);
+    const qty = 2 + Math.floor(next() * (maxQty - 1));
+
+    orders.push({
+      id: `order-${dayIndex + 1}-${slot + 1}`,
+      cropId: crop.id,
+      qty,
+      reward: ORDER_REWARD(crop, qty),
+      bonus: qty >= 4 ? 2 : 1,
+      deadlineDay: dayIndex + 1,
+      done: false,
+      expired: false,
+    });
+
+    remaining.set(crop.id, Math.max(0, available - qty));
+    selected.add(crop.id);
+  }
+
+  return orders;
+}
+
+export function checkOrderExpiry(state) {
+  if (!state || !Array.isArray(state.orders)) return [];
+  const expired = [];
+  const marketClosed = state.dayPhase === "complete";
+
+  for (const order of state.orders) {
+    if (order.done || order.expired) continue;
+    // Deadlines are inclusive: an order due on day 4 is valid all of day 4.
+    // Closing the year expires every remaining order, even a final-day one.
+    if (marketClosed || state.day > order.deadlineDay) {
+      order.expired = true;
+      order.expiredDay = state.day;
+      expired.push(order);
+    }
+  }
+
+  return expired;
+}
+
+export function fulfilOrder(state, orderId) {
+  const failure = (reason) => ({ ok: false, reason, coins: 0 });
+
+  if (!state || !Array.isArray(state.orders)) {
+    return failure("The market is unavailable.");
+  }
+  if (state.dayPhase === "complete") {
+    return failure("The market year has ended.");
+  }
+  if (state.paused) {
+    return failure("Resume the game to fulfil market orders.");
+  }
+
+  checkOrderExpiry(state);
+  const order = state.orders.find((entry) => entry.id === orderId);
+  if (!order) return failure("That market order was not found.");
+  if (order.done) return failure("This market order is already complete.");
+  if (order.expired) return failure("This market order has expired.");
+
+  const crop = cropById(order.cropId);
+  if (!crop || !Number.isSafeInteger(order.qty) || order.qty < 1) {
+    return failure("This market order is invalid.");
+  }
+
+  const stored = state.inventory?.harvest?.[crop.id] ?? 0;
+  if (stored < order.qty) {
+    return failure(`This order needs ${order.qty} ${crop.name}; you have ${stored}.`);
+  }
+
+  const coins = Number.isSafeInteger(order.reward) && order.reward > 0
+    ? order.reward
+    : ORDER_REWARD(crop, order.qty);
+  const stars = positiveCount(order.bonus);
+
+  // Consume produce directly. Calling a market sale here would pay twice.
+  state.inventory.harvest[crop.id] = stored - order.qty;
+  state.coins += coins;
+  state.stars += stars;
+  state.xp += 10 + order.qty * 2;
+  state.stats.sold += order.qty;
+  state.stats.ordersDone += 1;
+  state.stats.coinsEarned += coins;
+  order.done = true;
+  order.completedDay = state.day;
+  state.objectives = computeObjectives(state);
+
+  appendLog(
+    state,
+    `Fulfilled an order for ${order.qty} ${crop.name}: +${coins} coins, +${stars} star${stars === 1 ? "" : "s"}.`,
+  );
+
+  return {
+    ok: true,
+    reason: "Market order fulfilled.",
+    coins,
+    stars,
+    cropId: crop.id,
+    qty: order.qty,
+  };
+}
+
+export function yearGoalProgress(state) {
+  const recorded = state?.stats?.ordersDone;
+  const completed = Number.isFinite(recorded)
+    ? positiveCount(recorded)
+    : (state?.orders ?? []).filter((order) => order.done).length;
+  return { done: completed, total: YEAR_GOAL };
+}
+```
