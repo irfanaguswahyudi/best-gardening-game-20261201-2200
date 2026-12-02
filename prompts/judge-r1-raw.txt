@@ -1,0 +1,81 @@
+1. Complete gardening game shown in screenshots: 16/20
+
+- Winter seeds are clipped out of the cover: -2. A visible section heading followed by missing contents reads as an unfinished layout. It also weakens the “12 crops / 4 seasons” claim at the exact moment the judge evaluates it. Fix: use a compact crop grid or season tabs, and make every visible panel end cleanly inside the viewport. For the cover, a compact twelve-crop catalog would demonstrate the advertised breadth immediately.
+
+- A seed shop does not clearly establish a seed inventory: -1. The description establishes purchasable crops and harvested stock, but does not establish readable quantities of seeds actually owned. Fix: display owned seed counts beside crop icons, with purchase price visually separate. The cover should make “I have these seeds” unambiguous.
+
+- Default-position watering can: -1. The cover technically contains the selected can, but visibility that depends on parking the cursor at bottom-center is fragile presentation. Fix: maintain a visible held-tool representation while Water Can is selected, and stage the cover with the can targeting a bed. If the can actually disappears when the pointer moves elsewhere, fix that behavior too.
+
+- The harvest basket demonstrates quantities and value, but the supplied description does not establish how clearly each quantity maps to a crop. Fix: give every stack a distinct crop icon and readable name or short label. Three numbers and a total are insufficient if the icons become ambiguous at screenshot size.
+
+- The calendar satisfies the on-screen requirement, but its structure needs immediate clarity: four seven-day seasons within one 28-day year. Fix: visibly group and label the seven cells belonging to each season, with both the current day and upcoming season boundary obvious.
+
+The last two points are improvements within the existing deductions, not additional penalties.
+
+2. Fun and depth: 15/20
+
+These deductions concern what the screenshots and outline demonstrate. They do not establish that the underlying mechanics are absent.
+
+- Different crop schedules are asserted more clearly than they are demonstrated: -1. Twelve crop names do not establish twelve useful decisions. Fix: show growth duration, sale value, and time remaining for the selected crop. A comparison such as a quick crop yielding twice before a slower crop matures makes the scheduling choice understandable.
+
+- Persistent water and soil lack visible causal evidence in the supplied descriptions: -1. A simulation variable earns little screenshot credit unless the player can understand its consequences. Fix: show moisture and soil condition on a selected bed, including what carried over from yesterday and how it affects growth. Make rain’s contribution visible.
+
+- The season boundary decision is underspecified: -1. Seven-day seasons make this especially consequential. Can a late planting mature next season, stop growing, die, or remain harvestable? Fix: state the actual rule beside the planting choice and flag crops whose maturity crosses a boundary. Show at least one meaningful late-season decision.
+
+- Orders demonstrate objectives, but not enough competition between objectives: -1. Three order cards with DONE/FULFIL states prove a delivery loop. They do not establish why choosing one order should change planting plans. Fix: show quantities, deadlines, rewards, and upcoming demand together. Stage a situation where limited beds force a choice between two attractive orders.
+
+- The economy’s pressure and progression remain unproven: -1. Coins, stars, sale values, pests, and bees can coexist without creating a balanced game. Fix: demonstrate what money and stars enable, what resources constrain expansion or planting, and why selling immediately can be worse than saving produce for an order. Provide an ordinary playable progression that reaches those decisions.
+
+Additional weaknesses within those deductions:
+
+- “28 market orders” is a content count, not evidence of variety. Fix: vary the planning problem through deadlines, mixed crop requirements, seasonal availability, and reward tradeoffs.
+- Pests and bees are visible, but their strategic roles are unclear. Fix: expose their effect and the cost or benefit of responding.
+- The report shows 2/3 objectives while the cover lists four objectives. Those may be different sets, but the descriptions do not explain that distinction. Fix: label seasonal, annual, and tutorial objectives consistently.
+- A successful 30-step autopilot proves a working path through the loop. It does not establish replay value or economic balance. Fix: validate several planting strategies across season boundaries and compare their outcomes.
+
+3. Feel and polish: 16/20
+
+- The year-end report appears on day 24/28: -2. This is the clearest internal presentation inconsistency. Four days apparently remain, yet the screenshot announces a year-end result. Even if this is only a staging mistake, the judge sees the mistake. Fix: capture the report after day 28 resolves, or label it accurately as a winter festival or interim report. Ensure the report’s totals come from the displayed run.
+
+- The screenshots do not establish growth continuity: -1. Spring seedlings, summer mixed crops, and autumn ripe crops show variety. They do not clearly show the same planting progressing through time. Fix: preserve identifiable beds across at least two screenshots, showing the same crops at earlier and later stages with corresponding dates.
+
+- Immediate action feedback is insufficiently demonstrated: -1. A selected tool and a can sprite do not prove responsive planting, watering, or harvesting. Fix: capture a clear action moment with the target bed highlighted, visible water or harvest feedback, and the inventory or resource count responding. The runtime should provide the same immediate feedback.
+
+Additional weaknesses within those deductions:
+
+- A clean day ending is claimed through the End Day button, but its sequence is not evidenced. Fix: make the transition clearly resolve weather, water loss, growth, pests, and orders once, then present the next morning.
+- Deterministic screenshot staging can conceal continuity errors. Fix: generate at least one screenshot sequence from a single legal playthrough, with dates, inventory, and fulfilled orders carrying forward.
+- The winter report closes the visual experience while obscuring the result of the player’s work. Fix: allow the report to be dismissed and provide an unobstructed final garden view.
+
+4. Look and originality: 15/20
+
+- The winter overlay hides the winter garden: -2. One quarter of the screenshot set spends its strongest visual area on a report. That wastes the opportunity to prove winter crops, snow treatment, seasonal atmosphere, and plant readability. Fix: use an unobstructed winter garden screenshot. Place the report in a compact side panel, or capture it separately if another image is allowed.
+
+- The beds face substantial competition from the interface: -1. Seven tools, basket, shop, calendar, orders, objectives, six log lines, contextual advice, bottom hints, and several top-bar controls all compete for attention. Dense interfaces win when their hierarchy is clear; density alone is not polish. Fix: give the beds more visual space, emphasize the current action and relevant order, and reduce the persistent event log to its most useful entries.
+
+- Recognition at every growth stage is not established: -1. “Stages 0–5” proves stage coverage, not species recognition. Early pea, lettuce, strawberry, tomato, and chilli plants must remain distinguishable at the actual screenshot scale. Winter recognition is especially hard to judge behind the overlay. Fix: use species-specific leaf shapes, growth habits, colors, supports, and fruit placement. Validate every crop’s stage strip at native display size.
+
+- Status language and visual hierarchy need cleanup: -1. DONE and FULFIL describe different states, but their relationship must be obvious. “FIX” preceding “Pumpkin order ready” frames a successful opportunity as a problem. The report also appears to use stars for both accumulated currency and a three-star rating. Fix: use consistent states such as Growing, Ready to deliver, and Completed; label positive advice as an opportunity; distinguish reputation from the final rating.
+
+Additional weaknesses within those deductions:
+
+- The Winter header cut off at the bottom creates an obvious unfinished edge. Fix the layout itself; merely hiding the header would still conceal advertised content.
+- Summer’s cover spends space on other seasons’ shop groups without clearly demonstrating why those options matter now. Fix: prioritize current planting choices and summarize upcoming seasonal demand.
+- DAY 9/28 and ORDERS 9/28 use matching numeric patterns in different locations. Fix: make their labels and visual treatments unmistakably different.
+- Tiny bees and a pest bug contribute little if their silhouettes disappear when screenshots are reduced. Fix: ensure meaningful status indicators remain readable without relying on small decorative sprites.
+- Original names and an original palette are useful, but neither guarantees a memorable visual identity. Fix: carry a coherent garden setting through bed construction, tool shapes, plant drawing, weather, and interface details. The supplied descriptions do not support a stronger judgment about the actual palette or artwork.
+
+5. Structure: 18/20
+
+- render.js concentrates too much presentation responsibility in one 1,255-line file: -1. File length alone is not a violation, but canvas garden drawing and the entire DOM interface are substantial responsibilities with different update patterns. Fix: separate garden rendering from HUD rendering, then extract substantial components such as the shop or calendar where that makes ownership clearer.
+
+- input.js imports GRID from render.js: -1. Input geometry depends on the rendering implementation. That makes layout changes more likely to affect interaction in unexpected ways. Fix: move shared bed geometry and coordinate conversion into a small layout or grid module imported by both input and rendering.
+
+Additional improvements without further deductions:
+
+- Keep screenshot fixtures and autopilot behavior clearly separated from normal startup. Fix: make the scenario entry point explicit and ensure ordinary play cannot accidentally inherit staged state.
+- Preserve the distinction between “writes deterministic artifacts” and “reproduces a coherent game session.” Fix: document both guarantees separately.
+- The existing end-to-end check should be supplemented with targeted checks for season rollover, retained moisture and soil, order consumption, and the final report date. Those are the areas where a successful basic loop can still conceal consequential errors.
+- The module list otherwise has sensible responsibilities. Neither the dossier’s byte count nor the use of a packaging helper warrants a deduction by itself.
+
+SCORE: 80/100

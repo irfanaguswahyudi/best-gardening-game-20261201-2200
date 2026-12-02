@@ -1,0 +1,30 @@
+# JUDGE CRITIQUE ROUND 2 — Embun Pagi gardening game (strictest make.fun judge)
+
+You are the strictest possible make.fun judge for the bounty "Make the best gardening game" ($100, 50 paid places, pairwise AI judge, screenshots + source outline decide). Score this entry 1-100 against the 5 official criteria in order:
+1. Complete gardening game shown in screenshots: beds with crops at several growth stages, a watering can in hand, a seed and harvest inventory, and the season's calendar on screen.
+2. Fun & depth: crops that pay off on different schedules, water and soil that carry between days, a real choice between what to plant now and what the season rewards.
+3. Feel & polish: planting/watering/harvesting answer at once, a day that ends cleanly, growth visible between screenshots.
+4. Look & originality: own palette, plants recognisable at every stage, tidy interface, beds as hero. Never copy a commercial game.
+5. Structure: own source split into files with one clear job each, named for what they do.
+
+## What changed since round 1 (80/100)
+Every round-1 finding was fixed by the builder's own edits (verified by re-reading the re-rendered screenshots):
+- Winter shot is now DAY 28/28 (was 24/28) with the Morning Dew Festival report; the overlay card is smaller (460px) and the dim lighter so the winter garden shows around it; calendar day 28 highlighted; order deadlines clamped to Day 28 (no more "due Day 30").
+- Seed shop now fits all 4 season groups in the cover (Winter: Kale/Garlic/Turnip visible); rows compressed, buy buttons padded correctly.
+- The watering can is staged OVER the thirsty bed 3 (Tomato, pest bug visible) with droplets falling and the bed highlighted; a tooltip anchored to that bed reads "Tomato · Leafy · Water 20% · Soil 84% · ~2d left".
+- Garden subtitle now reads "Water Can · Tomato — 3d to grow · sells 7 coins" (scheduling evidence). Orders read "3/3 ready · 42 coins · due Day 11". Title screen states "Plant in-season for +25% growth". Positive tips now say "TIP:" not "FIX:".
+- Shared bed geometry moved to a new module game/src/layout.js (GRID, bedIndexAt, bedCenter), imported by both render.js and input.js.
+- Soil meters now vary per bed (S 55%-97%) instead of flat 80%.
+- render.js is still one 1250-line file (canvas garden + DOM HUD in one module) — the builder judged a split too risky this late; score it as it stands.
+
+## What the screenshots actually show (I read all 4 re-rendered images)
+1-cover.jpg (136.7 KiB, 1280x720): top bar coins 248, stars 14, DAY 9/28, SUMMER, Sunny 26°, Pause/Mute/Help/End Day. Left: 7 tools (Water Can selected), HARVEST BASKET with crop icons x6/x8/x5, Value 149, SELL ALL; SEED SHOP with all 4 season groups and owned counts (Pea x0, Lettuce x0, Strawberry x3, Tomato x6, Corn x4, Chilli x5, Pumpkin x2, Carrot x0, Mushroom x0, Kale x0, Garlic x0, Turnip x0) each with a price pill (3-9 coins). Center: 16 beds at stages 0-5 (tomato/corn/chilli/strawberry/pumpkin), pest bug + droplet on bed 3, bees, scarecrow, watering can watering bed 3. Right: SEASON CALENDAR 4x7 with day 9 highlighted, MARKET ORDERS 3 with due days, OBJECTIVES 4, EVENT LOG 6 lines, WHY tip. Bottom: hints + ORDERS 9/28.
+2-spring.jpg (115.6 KiB): Spring day 2, drizzle, Seeds tool, pea/lettuce/strawberry seedlings stages 0-2, tilled + untilled beds, 2 orders with due days.
+3-harvest.jpg (135.0 KiB): Autumn day 17, ripe pumpkin/carrot/mushroom, basket x9/x12/x7 Value 283, 2 orders DONE, TIP "Pumpkin order ready — fulfil for 61".
+4-winter.jpg (103.8 KiB): Winter DAY 28/28, snow, Morning Dew Festival report (689 saved, 31 stars, 96 harvested, 2/3 objectives, 3 stars), calendar day 28 highlighted, basket x8/x6/x11/x9/x13 Value 391, winter garden visible around the smaller overlay.
+
+## Verified facts
+Sim: plant->water->advance days->harvest->sell->order fulfilled (autopilot ok:true, 30 steps, seed 7). main.ts twice byte-identical; dossier 788,579 bytes; zero console errors (only AudioContext autoplay INFO). No network refs, no eval/cookies. Files: main.ts, serve.ts, shots.json, README, TEST_RESULTS, game/index.html + game/src/: config.js, random.js, world.js, orders.js, render.js, input.js, audio.js, effects.js, shots.js, main.js, layout.js.
+
+## Your task
+Be brutal and specific. Score 1-100. Name every remaining weakness with a concrete fix, grouped by criterion. Do not re-penalise items verifiably fixed above unless the fix itself is flawed (say why). A 97+ means it would beat strong house games pairwise. Output plain text: findings first, then "SCORE: N/100".
