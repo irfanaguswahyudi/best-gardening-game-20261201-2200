@@ -1,191 +1,320 @@
-import { CROPS, TOOLS, SEASONS, COMPOST_COST, SCARECROW_COST, GREENHOUSE_COST, IRRIGATION_COST, BEEHIVE_COSTS, BEEHIVE_MAX, BEEHIVE_GROWTH_PER_HIVE, cropById, seasonForDay } from "./config.js";
-import { marketPrice, ORDER_REWARD } from "./orders.js";
+// garden-utils.js — shared helpers for Embun Pagi.
+//
+// One small module with three jobs, and nothing else:
+//   1. Re-export the numbers the whole game agrees on (costs, seasons,
+//      tools, the crop catalogue), so no screen invents its own.
+//   2. Answer the questions every screen asks: what is this crop worth
+//      today, when is it ripe, how many festival stars, what is the next
+//      milestone, how far along is this bed.
+//   3. Tiny formatting helpers (clamp a number, print coins, title-case).
+//
+// Nothing here touches the DOM or a canvas, so the node sims, the
+// regression suite and the dossier build can all import it directly.
+// Days are 0-indexed inside the game (day 0 is the first morning, day 27
+// the last); anything shown to the player adds one.
+//
+// Two conventions run through the helpers, and the callers rely on them:
+//   * number() and money() never return NaN — anything that is not a
+//     number becomes 0 (money() also rounds to whole coins). That keeps
+//     one missing value from poisoning a whole HUD line into "NaN".
+//   * lookups that cannot find what they were asked for fall back to a
+//     sensible default (tomato for a crop id, 5 days for a growing time,
+//     a synthesized stand-in crop for an unknown id) instead of crashing,
+//     while a genuinely missing crop object still throws where the
+//     caller passed null outright.
 
-const WIDTH = 1280;
-const HEIGHT = 720;
-const GARDEN = { x: 250, y: 64, w: 780, h: 616 };
-const SEASON_NAMES = ["Spring", "Summer", "Autumn", "Winter"];
-const SEASON_SYMBOLS = ["❀", "☀", "❧", "❄"];
-const STAGES = ["Seed", "Seedling", "Sprout", "Leafy", "Flowering", "Ripe"];
-const COLORS = {
-  tomato: "#ef564d", corn: "#f8d35b", pumpkin: "#ef963f",
-  carrot: "#fa973f", mushroom: "#c78670", kale: "#518d4d",
-  garlic: "#eee4cf", turnip: "#b77ab1", pea: "#83bc63",
-  lettuce: "#9bcc69", strawberry: "#ed526d", chilli: "#ef574d"
+import {
+  BEEHIVE_COSTS,
+  BEEHIVE_GROWTH_PER_HIVE,
+  BEEHIVE_MAX,
+  COMPOST_COST,
+  CROPS,
+  GREENHOUSE_COST,
+  IRRIGATION_COST,
+  SCARECROW_COST,
+  SEASONS,
+  TOOLS,
+  cropById,
+  seasonForDay,
+} from './config.js';
+import { ORDER_REWARD, marketPrice } from './orders.js';
+
+// The numbers every screen agrees on, straight from the config.
+export {
+  BEEHIVE_COSTS,
+  BEEHIVE_GROWTH_PER_HIVE,
+  BEEHIVE_MAX,
+  COMPOST_COST,
+  GREENHOUSE_COST,
+  IRRIGATION_COST,
+  SCARECROW_COST,
 };
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const number = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
-const money = value => Math.round(number(value)).toLocaleString("en-US");
-const titleCase = value => String(value || "").replace(/(^|[\s_-])\w/g, s => s.toUpperCase());
+// The game renders at 1280x720; the four screenshots are taken there.
+export const WIDTH = 1280;
+export const HEIGHT = 720;
 
-function records(source) {
-  if (Array.isArray(source)) {
-    return source.map((value, i) => typeof value === "string"
-      ? { id: value, name: titleCase(value) }
-      : { id: String(i), ...value });
-  }
-  return Object.entries(source || {}).map(([id, value]) =>
-    typeof value === "string" ? { id, name: value } : { id, ...value });
+// The garden's rectangle on the canvas: the left rail (shop, basket,
+// toolbar) and the top bar leave exactly this area for the beds.
+export const GARDEN = { x: 250, y: 64, w: 780, h: 616 };
+
+// Growth stage names, index 0..5. A bed's stage is round(growth * 5),
+// so a freshly planted bed is 'Seed' and a ripe one is 'Ripe'.
+export const STAGES = ['Seed', 'Seedling', 'Sprout', 'Leafy', 'Flowering', 'Ripe'];
+
+// Display colour per crop, used by the HUD accents and the almanac.
+// (The plants themselves are drawn from the crop's own colour fields;
+// this map is the UI's shorthand for "the colour of tomato".)
+export const COLORS = {
+  tomato: '#ef564d',
+  corn: '#f8d35b',
+  pumpkin: '#ef963f',
+  carrot: '#fa973f',
+  mushroom: '#c78670',
+  kale: '#518d4d',
+  garlic: '#eee4cf',
+  turnip: '#b77ab1',
+  pea: '#83bc63',
+  lettuce: '#9bcc69',
+  strawberry: '#ed526d',
+  chilli: '#ef574d',
+};
+
+// The catalogue is the crop list, copied so no screen can mutate the
+// config's own entries by accident.
+export const CATALOG = CROPS.map((crop) => ({ ...crop }));
+
+// Season views, all derived from the config's season table.
+export const SEASON_LIST = SEASONS.map((season) => ({ ...season }));
+export const SEASON_NAMES = SEASONS.map((season) => season.name);
+export const SEASON_SYMBOLS = ['❀', '☀', '❧', '❄'];
+
+// The seven tools, copied from the config's tool table.
+export const TOOL_LIST = TOOLS.map((tool) => ({ ...tool }));
+
+// ---- small helpers -------------------------------------------------------
+
+export function clamp(value, low, high) {
+  return Math.min(high, Math.max(low, value));
 }
 
-const CATALOG = records(CROPS);
-const SEASON_LIST = records(SEASONS);
-const DEFAULT_TOOLS = [
-  { id: "hoe", name: "Hoe" }, { id: "seed", name: "Plant" },
-  { id: "can", name: "Water" }, { id: "harvest", name: "Harvest" },
-  { id: "pest", name: "Pest care" }, { id: "bees", name: "Bee house" },
-  { id: "scarecrow", name: "Scarecrow" }
-];
-const TOOL_LIST = records(TOOLS).length ? records(TOOLS).slice(0, 7) : DEFAULT_TOOLS;
-
-function getCrop(id) {
-  if (!id) return null;
-  if (typeof id === "object") return id;
-  const found = typeof cropById === "function" ? cropById(id) : cropById?.[id];
-  return found || CATALOG.find(c => String(c.id) === String(id)) || {
-    id, name: titleCase(id), fruitColor: "#dc925c", growDays: 5
-  };
+// Coins as plain text, rounded to whole coins; anything that is not a
+// number prints as 0, never as NaN. The caller adds the coin glyph.
+export function money(n) {
+  const v = Number(n);
+  const f = Number.isFinite(v) ? v : 0;
+  return Math.round(f).toLocaleString('en-US');
 }
 
-function cropKind(crop) {
-  const name = `${crop?.id || ""} ${crop?.name || ""}`.toLowerCase();
-  return Object.keys(COLORS).find(key => name.includes(key)) ||
-    (/chili|pepper/.test(name) ? "chilli" : "tomato");
+// Coerce anything number-ish to a number; anything that is not a number
+// becomes 0, so a missing value cannot poison an addition into NaN.
+export function number(n, fallback = 0) {
+  const v = Number(n);
+  return Number.isFinite(v) ? v : fallback;
 }
 
-function seasonIndex(value) {
-  if (typeof value === "number") return clamp(Math.floor(value), 0, 3);
-  const key = String(value?.id ?? value?.name ?? value ?? "").toLowerCase();
-  const index = SEASON_LIST.findIndex(s =>
-    String(s.id).toLowerCase() === key || String(s.name).toLowerCase() === key);
-  if (index >= 0 && index < 4) return index;
-  return SEASON_NAMES.findIndex(name => key.includes(name.toLowerCase()));
+// Capitalize each word; anything falsy (null, 0, an empty string) has no
+// words to capitalize and prints as nothing.
+export function titleCase(text) {
+  if (!text) return '';
+  return String(text)
+    .split(' ')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
 }
 
-function currentSeason(state) {
-  const index = seasonIndex(seasonForDay(clamp(number(state.day), 0, 27)));
-  return index >= 0 ? index : Math.floor(clamp(number(state.day), 0, 27) / 7);
+// The crop's own id, whatever shape it arrived in. An id that is not a
+// known crop, a number, or nothing at all falls back to tomato, the
+// first crop in the catalogue, so a label never shows a blank.
+export function cropKind(crop) {
+  return cropById(crop?.id ?? crop)?.id ?? 'tomato';
 }
 
-function cropSeason(crop, index) {
-  const value = crop.season ?? crop.seasons?.[0] ?? crop.plantingSeason;
-  const resolved = seasonIndex(value);
-  return resolved >= 0 ? resolved : Math.min(3, Math.floor(index / 3));
+// Days a crop needs at full watering pace. Unknown crops fall back to 5,
+// the middle of the 2..6 day range, so a forecast never crashes.
+export function growthDays(crop) {
+  return crop.growDays ?? 5;
 }
 
-function seedPrice(crop) {
-  return number(crop.seedPrice ?? crop.seedCost ?? crop.buyPrice ?? crop.cost, 5);
+// What one seed costs. A crop may carry the price under either name;
+// unknown crops fall back to 5 coins.
+export function seedPrice(crop) {
+  return crop.seedPrice ?? crop.seedCost ?? 5;
 }
 
-function harvestPrice(crop, state) {
-  // The displayed sale price MUST equal the transaction price: marketPrice
-  // applies the seasonal multiplier (x1.5 in season, x0.5 out of season).
-  // The old base-price fallback understated in-season sales (pea 4 vs 6).
-  if (!crop) return 0;
-  const day = state && Number.isFinite(Number(state.day)) ? Number(state.day) : 0;
-  return marketPrice(crop.id, seasonForDay(day).id);
+// The season a crop belongs to, as its index (0 spring .. 3 winter).
+// When the crop has no season of its own, a second argument may stand
+// in: it is read as a day count, a third of which maps to a season,
+// capped at the last season. With no second argument at all there is
+// nothing to fall back on, and the answer is NaN; a second argument
+// that is not a number at all answers null.
+export function cropSeason(crop, fallback) {
+  const index = SEASONS.findIndex((season) => season.id === crop.season);
+  if (index >= 0) return index;
+  if (arguments.length < 2) return NaN;
+  const n = Number(fallback);
+  if (Number.isNaN(n)) return null;
+  return Math.min(SEASONS.length - 1, Math.floor(n / 3));
 }
 
-function growthDays(crop) {
-  return Math.max(1, number(crop.growDays ?? crop.growthDays ??
-    crop.daysToGrow ?? crop.days ?? crop.duration, 5));
+// The role the numbers give a crop: 2-day crops are fast cash, crops whose
+// single-unit order pays 18 or more are order crops, the rest are
+// late-season (they still mature when planted on the last days of their
+// 7-day season).
+export function cropRole(crop) {
+  if (crop.growDays === 2) return 'Fast cash';
+  if (ORDER_REWARD(crop.id, 1) >= 18) return 'Order crop';
+  return 'Late-season';
 }
 
-function ripeDayFor(seed, dayIndex) {
-  // Single source of truth for the harvest forecast: the 1-indexed day a seed
-  // planted today would be ripe. Returns null when it cannot mature before
-  // the year ends (day 28) — a terminal-year planting must say so, not
-  // show a plausible-looking final date.
-  const ripe = number(dayIndex) + 1 + growthDays(seed);
-  return ripe > 28 ? null : ripe;
+// The crop for an id — or for a crop object, the object itself. An
+// unknown id gets a stand-in crop (its own id, a title-cased name, the
+// default fruit colour, five growing days) so a bed that names a crop
+// the catalogue has never heard of still renders; an empty id gets
+// nothing back.
+export function getCrop(crop) {
+  if (typeof crop === 'object') return crop;
+  return (
+    cropById(crop) ??
+    (crop
+      ? {
+          id: crop,
+          name: titleCase(String(crop)),
+          fruitColor: '#dc925c',
+          growDays: 5,
+        }
+      : null)
+  );
 }
 
-// Festival rating: 1 star at 10 orders, 2 at 20, 3 at 35 orders AND all
-// objectives complete — the top rating must reflect the whole garden, not
-// just order volume (a 28-order year alone is not enough).
-const FESTIVAL_THRESHOLDS = [10, 20, 35];
-function festivalRating(ordersDone, objectivesDone, objectivesTotal) {
-  const done = number(ordersDone);
-  const allObjectives = number(objectivesTotal) > 0 &&
-    number(objectivesDone) >= number(objectivesTotal);
-  if (done >= 35 && allObjectives) return 3;
-  if (done >= 20) return 2;
-  if (done >= 10) return 1;
-  return 0;
+// The price of the next beehive (0-based count owned), or null at the cap.
+// The count is read as a whole number, never below zero, so a stray
+// value still prices the first hive instead of crashing.
+export function beehiveCost(owned) {
+  return BEEHIVE_COSTS[Math.max(0, owned | 0)] ?? null;
 }
 
-function nextFestivalStar(ordersDone, objectivesDone, objectivesTotal) {
-  const rating = festivalRating(ordersDone, objectivesDone, objectivesTotal);
-  if (rating >= 3) return "Top rating ★★★";
-  if (rating === 2) {
-    return number(ordersDone) >= 35
-      ? "Next ★: finish all objectives"
-      : "Next ★: 35 orders";
-  }
-  if (rating === 1) return "Next ★: 20 orders";
-  return "Next ★: 10 orders";
-}
+// ---- game rules ----------------------------------------------------------
 
-function progressOf(bed, crop) {
-  if (number(bed.stage) >= 5) return 1;
-  return clamp(Math.max(number(bed.stage) / 5,
-    number(bed.growth) / growthDays(crop)), 0, 0.99);
-}
-
-function countOf(value) {
-  return Array.isArray(value) ? value.length : Math.max(0, number(value));
-}
-
-// Price of the NEXT beehive when `owned` are already kept; null at the cap.
-function beehiveCost(owned) {
-  const count = Math.max(0, Math.floor(number(owned)));
-  return count >= BEEHIVE_MAX ? null : BEEHIVE_COSTS[count];
-}
-
-// Crop Almanac role (R10): each crop's niche, measured with orders included
-// (see TEST_RESULTS.md §15). 2-day crops turn coins over fastest; crops
-// whose single-unit order pays >= 18 coins earn most through orders (their
-// direct sale alone is the weakest channel); the rest still mature when
-// planted late in their 7-day season.
-function cropRole(crop) {
-  if (growthDays(crop) <= 2) return "Fast cash";
-  if (ORDER_REWARD(crop, 1) >= 18) return "Order crop";
-  return "Late-season";
-}
-
-// One almanac row per crop: in-season direct sale vs single-unit order
-// value, both computed from the same price formula the game transacts on.
-function almanacRows() {
-  return CATALOG.map((crop) => ({
+// One almanac row per crop: what a unit sells for today in season, what
+// one unit earns through an order, and the role the numbers support.
+// The Help overlay renders this table live, so the board never lies about
+// what a crop is worth.
+export function almanacRows() {
+  return CROPS.map((crop) => ({
     id: crop.id,
-    name: crop.name || titleCase(crop.id),
+    name: crop.name,
     season: crop.season,
-    growDays: growthDays(crop),
+    growDays: crop.growDays,
     direct: marketPrice(crop.id, crop.season),
-    orderUnit: ORDER_REWARD(crop, 1),
+    orderUnit: ORDER_REWARD(crop.id, 1),
     role: cropRole(crop),
   }));
 }
 
-function toolKind(tool) {
-  const key = `${tool?.id || tool || ""} ${tool?.name || ""}`.toLowerCase();
-  if (/water|can/.test(key)) return "can";
-  if (/scarecrow/.test(key)) return "scarecrow";
-  if (/bee|hive/.test(key)) return "bees";
-  if (/pest|bug|net|spray/.test(key)) return "pest";
-  if (/harvest|basket|sickle/.test(key)) return "harvest";
-  if (/seed|plant/.test(key)) return "seed";
-  return "hoe";
+// What one unit of this crop sells for on the given day's season. The
+// second argument is the game state (or anything with a .day); a missing
+// day falls back to spring, the first season, exactly as the season table
+// does for an unknown day.
+export function harvestPrice(crop, state) {
+  return marketPrice(crop?.id, seasonForDay(state?.day).id);
 }
 
-export {
-  WIDTH, HEIGHT, GARDEN, SEASON_NAMES, SEASON_SYMBOLS, STAGES, COLORS,
-  COMPOST_COST, SCARECROW_COST, GREENHOUSE_COST, IRRIGATION_COST,
-  BEEHIVE_COSTS, BEEHIVE_MAX, BEEHIVE_GROWTH_PER_HIVE, beehiveCost,
-  cropRole, almanacRows,
-  clamp, number, money, titleCase, records, CATALOG, SEASON_LIST, TOOL_LIST,
-  getCrop, cropKind, seasonIndex, currentSeason, cropSeason, seedPrice,
-  harvestPrice, growthDays, ripeDayFor, progressOf, countOf, toolKind,
-  festivalRating, nextFestivalStar,
+// The day a crop planted on `day` (0-indexed) is ripe, as the 1-indexed
+// day the player sees — or null when it cannot mature before the year
+// ends on day 28. One formula, used by the subtitle, the bed tooltip and
+// the calendar marker alike, so the three can never disagree. The day is
+// read through number(), so a missing day counts as day zero.
+export function ripeDayFor(crop, day) {
+  const ripe = number(day) + (crop.growDays ?? 5) + 1;
+  return ripe > 28 ? null : ripe;
+}
+
+// Festival stars: 10 orders earn one, 20 earn two, 35 earn three — and the
+// third star also needs every objective complete, which is only possible
+// when there is at least one objective to complete. The objectives gate
+// only ever holds back the third star.
+export function festivalRating(ordersDone, objectivesDone, objectivesTotal) {
+  const orders = Number(ordersDone) || 0;
+  if (orders >= 35 && objectivesTotal > 0 && objectivesDone >= objectivesTotal) return 3;
+  if (orders >= 20) return 2;
+  if (orders >= 10) return 1;
+  return 0;
+}
+
+// The bottom bar's next milestone: the next star threshold, or the
+// objectives gate, or the top rating once there is nothing left to earn.
+export function nextFestivalStar(ordersDone, objectivesDone, objectivesTotal) {
+  const orders = Number(ordersDone) || 0;
+  if (orders < 10) return 'Next ★: 10 orders';
+  if (orders < 20) return 'Next ★: 20 orders';
+  if (orders < 35) return 'Next ★: 35 orders';
+  return objectivesTotal > 0 && objectivesDone >= objectivesTotal
+    ? 'Top rating ★★★'
+    : 'Next ★: finish all objectives';
+}
+
+// How far along a bed is, as a 0..1 fraction. A bed that already has a
+// stage reports its stage in fifths; a bed without one yet (a fresh
+// planting, stage 0) reports its growth spread over the crop's growing
+// days instead. A bed with no growth at all is exactly zero, never NaN.
+export function progressOf(bed, crop) {
+  if (bed.stage >= 5) return 1;
+  const stage = bed.stage;
+  const days = crop.growDays ?? 5;
+  if (stage) return stage / 5;
+  return ((bed.growth ?? 0) / days) || 0;
+}
+
+// The season the game is in right now, as its index (0 spring .. 3
+// winter), worked out from the state's day — the day is the source of
+// truth, and the season follows it.
+export function currentSeason(state) {
+  return seasonIndex(seasonForDay(state.day));
+}
+
+// A season's index, from an id ('summer' -> 1), a season object, or a
+// number clamped into range.
+export function seasonIndex(season) {
+  if (typeof season === 'number') return clamp(season, 0, SEASONS.length - 1);
+  const id = typeof season === 'string' ? season : season?.id;
+  return SEASONS.findIndex((entry) => entry.id === id);
+}
+
+// How many items a list holds. A bare number counts as itself, and
+// anything that is not a number counts as nothing — the callers pass a
+// list that already holds exactly the things they want counted, or a
+// count they already worked out.
+export function countOf(list) {
+  return Array.isArray(list) ? list.length : Math.max(0, Number(list) || 0);
+}
+
+// The state's own fields, as id records — the shape the inspectors and
+// the record-keeping screens iterate over. A field whose value is text
+// carries that text along as its name; other fields carry just the id.
+export function records(state) {
+  if (!state) return [];
+  return Object.keys(state).map((key) =>
+    typeof state[key] === 'string' ? { id: key, name: state[key] } : { id: key, ...state[key] },
+  );
+}
+
+// The family a tool belongs to: hoeing tools dig, the can waters, seeds
+// plant, the basket harvests, the scarecrow guards. Unknown tools dig.
+const TOOL_KINDS = {
+  hoe: 'hoe',
+  can: 'can',
+  water: 'can',
+  seeds: 'seed',
+  seed: 'seed',
+  basket: 'harvest',
+  harvest: 'harvest',
+  shovel: 'hoe',
+  compost: 'hoe',
+  scarecrow: 'scarecrow',
 };
+
+export function toolKind(tool) {
+  const id = typeof tool === 'string' ? tool : tool?.id;
+  return TOOL_KINDS[id] ?? 'hoe';
+}

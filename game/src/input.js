@@ -1,172 +1,121 @@
-import { GRID, bedIndexAt } from './layout.js';
+// input.js — mouse + keyboard for Embun Pagi.
+//
+// This module wires the canvas and the window to the game's action
+// dispatcher. It owns no game state of its own: it reads the UI state
+// object (which screen is showing, whether the game is paused, which seed
+// is selected) and reports every gesture as an (action, arg) pair to
+// dispatch(). The dispatcher — not this file — decides what an action does.
+//
+// Bed clicks resolve through the shared bed grid in layout.js, so the
+// clickable area and the drawn beds can never drift apart. A click that
+// lands outside every bed is dropped silently, before anything else is
+// even read, so stray clicks cost nothing.
+//
+// Coordinates come from the pointer's client position minus the canvas
+// rectangle, for clicks and hover alike — the same subtraction the canvas
+// itself uses to place what it draws, so a click always lands where the
+// player sees it land.
+//
+// Keys:
+//   1..7   select the tool in that toolbar slot
+//   Space  end the day (from any screen)
+//   H      help,  P pause,  M mute,  S sell all,  B buy the selected seed
+//   Enter  start from the title screen
+//   Arrows scroll nothing: the page is a fixed canvas, so their default
+//     is prevented, exactly like Space.
 
-// Bed geometry lives in layout.js; input.js only reads it, so a canvas click
-// always lands on the drawn bed.
+import { bedIndexAt } from './layout.js';
+import { TOOL_LIST } from './garden-utils.js';
+
+// Number keys follow the toolbar order: the Nth slot is the Nth tool.
+const KEY_TOOLS = {};
+for (const tool of TOOL_LIST) {
+  KEY_TOOLS[tool.key] = tool.id;
+}
+
+// Which bed (0..15) a canvas point falls on, or -1 outside the garden.
 export function bedAt(x, y) {
   return bedIndexAt(x, y);
 }
 
-function canvasPoint(event, canvas) {
-  const rect = canvas.getBoundingClientRect();
-  const width = rect.width || canvas.width || 1;
-  const height = rect.height || canvas.height || 1;
-
-  return {
-    x: (event.clientX - rect.left) * ((canvas.width || width) / width),
-    y: (event.clientY - rect.top) * ((canvas.height || height) / height)
-  };
-}
-
-function setMouse(renderer, point) {
-  if (!renderer || typeof renderer.setMouse !== 'function') {
-    return;
+// ui        the live UI state object ({ screen, paused, selectedSeed })
+// canvas    the <canvas> the game renders into
+// renderer  the object with setMouse(point | null) for the hover state
+// _unused   reserved slot, kept for the caller's calling convention
+// dispatch  (action, arg) => void, the game's action dispatcher
+export function bindInput(ui, canvas, renderer, _unused, dispatch) {
+  function canvasPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
-  try {
-    if (renderer.setMouse.length >= 2) {
-      renderer.setMouse(point.x, point.y);
-    } else {
-      renderer.setMouse(point);
-    }
-  } catch {
-    try {
-      renderer.setMouse(point);
-    } catch {
-      // The renderer is allowed to ignore pointer state.
-    }
-  }
-}
-
-function isEditableTarget(target) {
-  if (!target || typeof target.matches !== 'function') {
-    return false;
+  function onClick(event) {
+    const { x, y } = canvasPoint(event);
+    const bed = bedAt(x, y);
+    if (!(bed >= 0)) return;
+    if (ui.screen !== 'play') return;
+    if (ui.paused) return;
+    dispatch('bed', bed);
   }
 
-  return target.matches(
-    'input, textarea, select, button, [contenteditable="true"]'
-  );
-}
-
-export function bindInput(state, canvas, renderer, audio, onAction) {
-  if (!canvas || typeof onAction !== 'function') {
-    return () => {};
+  function onMouseMove(event) {
+    const { x, y } = canvasPoint(event);
+    renderer.setMouse({ x, y });
   }
 
-  const dispatch = (action, payload) => {
-    try {
-      onAction(action, payload);
-    } catch {
-      // Input should never take down the animation loop.
-    }
-  };
+  function onMouseLeave() {
+    renderer.setMouse(null);
+  }
 
-  const onClick = (event) => {
-    const point = canvasPoint(event, canvas);
-    const index = bedAt(point.x, point.y);
-
-    if (index >= 0 && state.screen === 'play' && !state.paused) {
-      dispatch('bed', index);
-    }
-  };
-
-  const onMove = (event) => {
-    setMouse(renderer, canvasPoint(event, canvas));
-  };
-
-  const onLeave = () => {
-    if (!renderer || typeof renderer.setMouse !== 'function') {
+  function onKeyDown(event) {
+    const key = event.key;
+    if (key >= '1' && key <= '7') {
+      dispatch('selectTool', KEY_TOOLS[key]);
       return;
     }
-
-    try {
-      renderer.setMouse(null);
-    } catch {
-      try {
-        renderer.setMouse(-1, -1);
-      } catch {
-        // Pointer state is optional.
-      }
-    }
-  };
-
-  const onKeyDown = (event) => {
-    const key = String(event.key || '').toLowerCase();
-    const isArrow = key === 'arrowup' ||
-      key === 'arrowdown' ||
-      key === 'arrowleft' ||
-      key === 'arrowright';
-    const isSpace = key === ' ' || key === 'spacebar';
-
-    if (isSpace || isArrow) {
+    const lower = typeof key === 'string' ? key.toLowerCase() : '';
+    if (lower === ' ' || key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
       event.preventDefault();
-    }
-
-    if (isEditableTarget(event.target)) {
+      if (lower === ' ') dispatch('endDay');
       return;
     }
-
-    if (/^[1-7]$/.test(key)) {
-      const tools = [
-        'hoe',
-        'can',
-        'seeds',
-        'basket',
-        'shovel',
-        'compost',
-        'scarecrow'
-      ];
-      dispatch('selectTool', tools[Number(key) - 1]);
-      return;
-    }
-
-    if (isSpace) {
-      dispatch('endDay');
-      return;
-    }
-
-    if (key === 'h') {
+    if (lower === 'h') {
       dispatch('help');
       return;
     }
-
-    if (key === 'p') {
+    if (lower === 'p') {
       dispatch('pause');
       return;
     }
-
-    if (key === 'm') {
+    if (lower === 'm') {
       dispatch('mute');
       return;
     }
-
-    if (key === 'enter') {
-      if (state.screen === 'title') {
-        dispatch('start');
-      } else if (state.screen === 'dayEnd') {
-        dispatch('resume');
-      }
-      return;
-    }
-
-    if (key === 's') {
+    if (lower === 's') {
       dispatch('sellAll');
       return;
     }
-
-    if (key === 'b') {
-      dispatch('buySeed', state.selectedSeed);
+    if (lower === 'b') {
+      dispatch('buySeed', ui.selectedSeed);
+      return;
     }
-  };
+    if (key === 'Enter' && ui.screen === 'title') {
+      dispatch('start');
+    }
+    // Anything else (Escape, Tab, digits beyond the toolbar) is
+    // deliberately ignored: the game has no binding for it.
+  }
 
   canvas.addEventListener('click', onClick);
-  canvas.addEventListener('mousemove', onMove);
-  canvas.addEventListener('mouseleave', onLeave);
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mouseleave', onMouseLeave);
   window.addEventListener('keydown', onKeyDown);
 
+  // Detach everything again (called when the game is torn down).
   return () => {
     canvas.removeEventListener('click', onClick);
-    canvas.removeEventListener('mousemove', onMove);
-    canvas.removeEventListener('mouseleave', onLeave);
+    canvas.removeEventListener('mousemove', onMouseMove);
+    canvas.removeEventListener('mouseleave', onMouseLeave);
     window.removeEventListener('keydown', onKeyDown);
   };
 }
